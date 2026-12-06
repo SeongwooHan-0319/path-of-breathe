@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>맨홀·밀폐공간 공기질 판정 및 작업 승인 서비스</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Noto Sans KR & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            navy: '#1B365D',
+            coolgray: '#F4F7FA',
+            approved: '#059669',
+            denied: '#DC2626',
+            norecord: '#64748B',
+            expired: '#D97706',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #E2E8F0;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-up { animation: fadeSlideUp 0.25s ease-out forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center sm:py-6 sm:px-4">
+
+  <div id="app-shell" class="w-full sm:max-w-[430px] h-screen sm:h-[860px] bg-[#F4F7FA] sm:rounded-[32px] sm:shadow-2xl sm:border sm:border-slate-300/80 flex flex-col overflow-hidden relative">
+
+    <!-- 상단 헤더 -->
+    <header class="bg-[#1B365D] text-white px-4 pt-4 pb-3.5 shrink-0 shadow-md z-20">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+            </svg>
+          </div>
+          <div class="truncate">
+            <h1 class="text-[15px] font-bold tracking-tight leading-tight truncate">밀폐공간 공기질 작업 승인</h1>
+            <p class="text-[11px] text-slate-300 leading-tight mt-0.5 truncate">산업안전보건규칙 제618조 자동 판정</p>
+          </div>
+        </div>
+        <button id="btn-open-api-log" type="button" class="shrink-0 flex items-center gap-1.5 bg-white/15 hover:bg-white/25 active:bg-white/30 text-white text-xs font-semibold px-3 py-2 rounded-xl transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" />
+          </svg>
+          <span id="api-log-btn-label">API 로그</span>
+          <span id="api-log-badge" class="bg-emerald-400 text-[#1B365D] text-[10px] font-bold px-1.5 py-0.5 rounded-full leading-none">2</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 모드 상태 배너 (API_BASE_URL 설정 여부에 따라 자동 전환) -->
+    <div id="mode-banner" class="bg-amber-100 text-amber-900 text-[12px] font-semibold px-4 py-1.5 text-center shrink-0 z-10">
+      목업 모드 · 실제 API·DB 미연결 (브라우저 모의 처리)
+    </div>
+
+    <!-- 메인 스크롤 영역 -->
+    <main class="flex-1 overflow-y-auto no-scrollbar pb-24">
+
+      <!-- 화면 1: 현장 작업책임자 — 측정값 등록 -->
+      <section id="view-register" class="p-4 space-y-4">
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-start gap-2.5">
+          <div class="w-7 h-7 rounded-lg bg-blue-50 text-[#1B365D] flex items-center justify-center shrink-0 mt-0.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+            </svg>
+          </div>
+          <div class="text-xs text-slate-600 leading-relaxed">
+            <span class="font-bold text-slate-800">측정 확인 전 진입 금지:</span> 4대 가스 수치가 법정 기준을 모두 통과해야 <span class="font-semibold text-[#059669]">작업 승인</span>이 발급됩니다.
+          </div>
+        </div>
+
+        <!-- 빠른 시연용 프리셋 칩 -->
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-[#1B365D]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
+              </svg>
+              빠른 시연용 프리셋
+            </span>
+            <span class="text-[10px] text-slate-400">클릭 시 자동 입력</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="applyPreset('T1')" class="px-2.5 py-1.5 rounded-lg text-[12px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-[#1B365D] transition">T1 정상 → 승인</button>
+            <button type="button" onclick="applyPreset('T2')" class="px-2.5 py-1.5 rounded-lg text-[12px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 focus:outline-none focus:ring-2 focus:ring-[#1B365D] transition">T2 산소 18.0 → 승인</button>
+            <button type="button" onclick="applyPreset('T3')" class="px-2.5 py-1.5 rounded-lg text-[12px] font-semibold bg-red-50 text-red-800 border border-red-200 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-[#1B365D] transition">T3 산소 23.5 → 금지</button>
+            <button type="button" onclick="applyPreset('T4')" class="px-2.5 py-1.5 rounded-lg text-[12px] font-semibold bg-red-50 text-red-800 border border-red-200 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-[#1B365D] transition">T4 황화수소 10 → 금지</button>
+            <button type="button" onclick="applyPreset('T5')" class="px-2.5 py-1.5 rounded-lg text-[12px] font-semibold bg-red-50 text-red-800 border border-red-200 hover:bg-red-100 focus:outline-none focus:ring-2 focus:ring-[#1B365D] transition">T5 산소 16.0 → 금지</button>
+            <button type="button" onclick="applyPreset('T6')" class="px-2.5 py-1.5 rounded-lg text-[12px] font-semibold bg-purple-50 text-purple-800 border border-purple-200 hover:bg-purple-100 focus:outline-none focus:ring-2 focus:ring-[#1B365D] transition">T6 산소 150 → 입력 오류</button>
+            <button type="button" onclick="applyPreset('EXPIRED')" class="px-2.5 py-1.5 rounded-lg text-[12px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 focus:outline-none focus:ring-2 focus:ring-[#1B365D] transition">35분 전 측정 → 재측정</button>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-2">T7(측정 기록 없음)은 현황판의 현장 C로 확인</p>
+        </div>
+
+        <!-- 데모용 장애 시뮬레이션 -->
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm">
+          <label for="fail-mode" class="text-xs font-bold text-slate-700 flex items-center gap-1.5 mb-2">
+            <svg class="w-3.5 h-3.5 text-[#DC2626]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z"/></svg>
+            데모용 장애 시뮬레이션
+          </label>
+          <select id="fail-mode" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1B365D]">
+            <option value="NONE">장애 없음 (정상 처리)</option>
+            <option value="NETWORK">① 현장 통신 불가 (요청이 서버에 도달하지 못함)</option>
+            <option value="ERROR_500">② DB 저장 실패 (500 STORAGE_UNAVAILABLE)</option>
+            <option value="ERROR_429">③ 요청 급증 (429 Too Many Requests)</option>
+          </select>
+          <p class="text-[11px] text-slate-500 mt-1.5">어떤 장애에서도 "작업 승인"으로 표시되지 않는지 확인하는 용도</p>
+        </div>
+
+        <!-- 판정 결과 카드 영역 -->
+        <div id="result-container" class="hidden animate-fade-up" role="status" aria-live="polite"></div>
+
+        <!-- 입력 폼 카드 -->
+        <form id="measurement-form" novalidate class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-4">
+          <div>
+            <label for="input-work-id" class="block text-xs font-bold text-slate-700 mb-1.5">작업 현장 선택 <span class="text-red-500">*</span></label>
+            <select id="input-work-id" class="w-full bg-slate-50 border border-slate-300 text-slate-800 text-sm font-medium rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#1B365D] focus:border-[#1B365D]"></select>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-bold text-slate-700">4대 가스 측정값 <span class="text-red-500">*</span></span>
+              <span class="text-[10px] text-slate-500">제618조 적정공기 기준</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200" id="wrap-o2">
+                <label for="input-o2" class="block text-[11px] font-bold text-slate-700">산소 O₂ (%)</label>
+                <p class="text-[10px] text-emerald-700 mb-1">적정: 18.0 ~ 23.5 미만</p>
+                <input id="input-o2" type="text" inputmode="decimal" placeholder="예: 20.9" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1B365D]" />
+                <p class="text-[10px] text-slate-400 mt-1">허용: 0 ~ 100</p>
+              </div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200" id="wrap-co2">
+                <label for="input-co2" class="block text-[11px] font-bold text-slate-700">이산화탄소 CO₂ (%)</label>
+                <p class="text-[10px] text-emerald-700 mb-1">적정: 1.5 미만</p>
+                <input id="input-co2" type="text" inputmode="decimal" placeholder="예: 0.04" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1B365D]" />
+                <p class="text-[10px] text-slate-400 mt-1">허용: 0 ~ 100</p>
+              </div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200" id="wrap-co">
+                <label for="input-co" class="block text-[11px] font-bold text-slate-700">일산화탄소 CO (ppm)</label>
+                <p class="text-[10px] text-emerald-700 mb-1">적정: 30 미만</p>
+                <input id="input-co" type="text" inputmode="decimal" placeholder="예: 0" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1B365D]" />
+                <p class="text-[10px] text-slate-400 mt-1">허용: 0 ~ 10,000</p>
+              </div>
+              <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200" id="wrap-h2s">
+                <label for="input-h2s" class="block text-[11px] font-bold text-slate-700">황화수소 H₂S (ppm)</label>
+                <p class="text-[10px] text-emerald-700 mb-1">적정: 10 미만</p>
+                <input id="input-h2s" type="text" inputmode="decimal" placeholder="예: 0" class="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#1B365D]" />
+                <p class="text-[10px] text-slate-400 mt-1">허용: 0 ~ 10,000</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 gap-3">
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="input-measured-at" class="text-xs font-bold text-slate-700">측정 시각 <span class="text-red-500">*</span></label>
+                <button type="button" onclick="setMeasuredAtNow()" class="text-[11px] font-semibold text-[#1B365D] hover:underline">현재 시각으로 설정</button>
+              </div>
+              <input id="input-measured-at" type="datetime-local" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1B365D]" />
+            </div>
+            <div>
+              <label for="input-measurer" class="block text-xs font-bold text-slate-700 mb-1">측정자 이름 <span class="text-red-500">*</span></label>
+              <input id="input-measurer" type="text" maxlength="30" value="김현장" placeholder="1~30자 입력" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1B365D]" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-xs font-bold text-slate-700">측정기 화면 사진 <span class="text-[11px] font-normal text-slate-400">(선택 · 측정 기록 3년 보존 대상)</span></label>
+              <button type="button" id="btn-sample-photo" class="text-[11px] font-semibold text-[#1B365D] bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg transition">샘플 측정기 사진 첨부</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="input-photo" class="flex-1 flex items-center justify-center gap-2 border border-dashed border-slate-300 bg-slate-50 hover:bg-slate-100 rounded-xl py-2.5 px-3 text-xs font-semibold text-slate-600 cursor-pointer transition">
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 015.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 00-1.134-.175 2.31 2.31 0 01-1.64-1.055l-.822-1.316a2.192 2.192 0 00-1.736-1.039 48.774 48.774 0 00-5.232 0 2.192 2.192 0 00-1.736 1.039l-.821 1.316z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 11-9 0 4.5 4.5 0 019 0z" />
+                </svg>
+                <span>직접 사진 선택</span>
+                <input id="input-photo" type="file" accept="image/*" class="hidden" />
+              </label>
+            </div>
+            <div id="photo-preview-box" class="hidden mt-2 relative bg-slate-100 rounded-xl p-2 border border-slate-200 flex items-center gap-3">
+              <img id="photo-preview-img" src="" alt="측정기 미리보기" class="w-16 h-12 object-cover rounded-lg border border-slate-300 bg-white" />
+              <div class="flex-1 min-w-0">
+                <p id="photo-preview-name" class="text-xs font-semibold text-slate-700 truncate">meter_sample.jpg</p>
+                <p class="text-[10px] text-emerald-700">첨부됨</p>
+              </div>
+              <button type="button" onclick="clearPhoto()" class="p-1.5 text-slate-400 hover:text-red-500 rounded-lg">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button id="btn-submit" type="submit" class="w-full bg-[#1B365D] hover:bg-[#142947] active:scale-[0.99] text-white font-bold text-sm py-3.5 rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>측정값 등록 및 법정 기준 판정</span>
+          </button>
+        </form>
+      </section>
+
+      <!-- 화면 2: 발주처 감독관 — 현장 안전 현황판 -->
+      <section id="view-dashboard" class="hidden p-4 space-y-4">
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-[#D97706]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              시간 경과 시뮬레이션 (+35분)
+            </p>
+            <p id="sim-time-label" class="text-[11px] text-slate-500 mt-0.5 truncate">기준 시각: 현재 시각 (실시간)</p>
+          </div>
+          <button id="btn-time-sim" type="button" role="switch" aria-checked="false" class="relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-slate-300 transition-colors duration-200 focus:outline-none">
+            <span id="btn-time-sim-knob" class="pointer-events-none inline-block h-6 w-6 transform rounded-full bg-white shadow ring-0 transition duration-200 translate-x-0"></span>
+          </button>
+        </div>
+
+        <div class="flex items-center justify-between text-[12px] text-slate-600 px-1">
+          <span id="last-refresh">마지막 갱신 -</span>
+          <button type="button" onclick="refreshDashboard()" class="font-semibold text-[#1B365D] bg-white border border-slate-200 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#1B365D] px-3 py-1.5 rounded-lg">새로고침</button>
+        </div>
+        <p class="text-[11px] text-slate-500 px-1 -mt-2">위험한 현장부터 정렬: 진입 금지 → 확인 불가 → 재측정 필요 → 작업 승인</p>
+
+        <div class="grid grid-cols-4 gap-2" id="summary-cards"></div>
+
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="filter-chips">
+          <button type="button" data-filter="ALL" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-[#1B365D] text-white transition">전체</button>
+          <button type="button" data-filter="APPROVED" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 transition">작업 승인</button>
+          <button type="button" data-filter="DENIED" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 transition">진입 금지</button>
+          <button type="button" data-filter="NO_RECORD" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 transition">확인 불가</button>
+          <button type="button" data-filter="EXPIRED" class="filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 transition">재측정 필요</button>
+        </div>
+
+        <div id="site-list" class="space-y-3"></div>
+      </section>
+
+    </main>
+
+    <!-- 하단 고정 내비게이션 탭 -->
+    <nav class="absolute bottom-0 inset-x-0 bg-white border-t border-slate-200 px-3 py-2 flex items-center justify-around z-20 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
+      <button id="tab-register" type="button" onclick="switchTab('register')" class="flex-1 flex flex-col items-center justify-center py-1.5 rounded-xl text-[#1B365D] bg-blue-50/80 font-bold transition cursor-pointer">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" />
+        </svg>
+        <span class="text-[11px]">측정 등록 (현장)</span>
+      </button>
+      <div class="w-2"></div>
+      <button id="tab-dashboard" type="button" onclick="switchTab('dashboard')" class="flex-1 flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 hover:bg-slate-50 font-medium transition cursor-pointer">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+        </svg>
+        <span class="text-[11px]">감독관 현황판</span>
+      </button>
+    </nav>
+
+    <!-- 모달 1: 현장 상세 정보 -->
+    <div id="site-detail-modal" class="hidden absolute inset-0 z-40 bg-slate-900/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-white w-full max-h-[88%] rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-fade-up">
+        <div class="bg-[#1B365D] text-white px-4 py-3.5 flex items-center justify-between shrink-0">
+          <div class="min-w-0">
+            <p id="detail-work-id" class="text-[11px] text-slate-300 font-mono"></p>
+            <h2 id="detail-site-name" class="text-sm font-bold truncate">현장 상세</h2>
+          </div>
+          <button type="button" onclick="closeSiteDetail()" class="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div id="detail-body" class="p-4 overflow-y-auto space-y-4 text-xs"></div>
+      </div>
+    </div>
+
+    <!-- 모달 2: API 로그 뷰어 -->
+    <div id="api-log-modal" class="hidden absolute inset-0 z-40 bg-slate-900/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-slate-900 text-slate-100 w-full max-h-[85%] rounded-t-3xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-fade-up border border-slate-700">
+        <div class="px-4 py-3.5 border-b border-slate-700 flex items-center justify-between shrink-0">
+          <div>
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <span id="log-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+              <span id="log-title">API 응답 로그</span>
+            </h2>
+            <p id="log-subtitle" class="text-[11px] text-slate-400 mt-0.5">설계 계약 CS-001/CS-002 요청·응답 기록</p>
+          </div>
+          <button type="button" onclick="closeApiLog()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div id="api-log-list" class="p-3.5 overflow-y-auto space-y-3 font-mono text-[11px]"></div>
+      </div>
+    </div>
+
+    <!-- 토스트 메시지 -->
+    <div id="toast" class="hidden absolute top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap transition-opacity">
+      처리되었습니다.
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // [중요] AWS API Gateway 연동 설정
+    // - 비워두면('') : 브라우저 단독 목업(데모) 모드로 동작
+    // - URL을 입력하면 : 실제 AWS API Gateway(HTTP API)로 fetch() 요청 전송
+    //   예: const API_BASE_URL = 'https://xxxxxxxxxx.execute-api.ap-northeast-2.amazonaws.com';
+    // =========================================================================
+    const API_BASE_URL = '';
+    const IS_LIVE_API = Boolean(API_BASE_URL.trim());
+
+    const BASE_NOW = new Date();
+    let timeOffsetMinutes = 0;
+    let currentFilter = 'ALL';
+    let currentTab = 'register';
+    let attachedPhoto = null;
+
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const TODAY = `${BASE_NOW.getFullYear()}-${pad2(BASE_NOW.getMonth() + 1)}-${pad2(BASE_NOW.getDate())}`;
+    const TODAY_KEY = TODAY.replace(/-/g, '');
+    let lastRefreshAt = new Date();
+
+    function esc(v) {
+      return String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    const STATUS_ORDER = { DENIED: 0, NO_RECORD: 1, EXPIRED: 2, APPROVED: 3 };
+    const SAMPLE_PHOTO_URL = 'https://placehold.co/320x200/1B365D/FFFFFF?text=GAS+METER+O2:20.9%25+H2S:0ppm';
+
+    function getVirtualNow() { return new Date(Date.now() + timeOffsetMinutes * 60000); }
+    function minutesAgo(mins) { return new Date(BASE_NOW.getTime() - mins * 60000); }
+    function formatDateTimeLocal(date) {
+      return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+    }
+    function formatDisplayTime(date) {
+      if (!date) return '-';
+      const d = new Date(date);
+      return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }
+    function formatDisplayFull(date) {
+      if (!date) return '-';
+      const d = new Date(date);
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+    }
+
+    // 초기 데모 현장 목록
+    let works = [
+      {
+        work_id: `W-${TODAY_KEY}-A`,
+        site_name: '현장 A (서초구 방배동 하수관로 #12)',
+        location: '서울 서초구 방배동 하수관로 #12',
+        measurements: [
+          {
+            measurement_id: `W-${TODAY_KEY}-A#1`,
+            o2: 20.9, co2: 0.04, co: 0, h2s: 0,
+            measurer: '김현장',
+            measured_at: minutesAgo(5).toISOString(),
+            received_at: new Date(minutesAgo(5).getTime() + 4000).toISOString(),
+            raw_status: 'APPROVED',
+            failed_items: [],
+            photo: { name: 'meter_site_A.jpg', url: SAMPLE_PHOTO_URL }
+          }
+        ]
+      },
+      {
+        work_id: `W-${TODAY_KEY}-B`,
+        site_name: '현장 B (강남구 역삼동 오수관로 #05)',
+        location: '서울 강남구 역삼동 오수관로 #05',
+        measurements: [
+          {
+            measurement_id: `W-${TODAY_KEY}-B#1`,
+            o2: 20.5, co2: 0.05, co: 3, h2s: 12,
+            measurer: '이안전',
+            measured_at: minutesAgo(10).toISOString(),
+            received_at: new Date(minutesAgo(10).getTime() + 6000).toISOString(),
+            raw_status: 'DENIED',
+            failed_items: [{ item: 'H₂S', value: '12 ppm', limit: '10 ppm 미만' }],
+            photo: { name: 'meter_site_B_warn.jpg', url: 'https://placehold.co/320x200/DC2626/FFFFFF?text=ALARM+H2S:12ppm' }
+          }
+        ]
+      },
+      {
+        work_id: `W-${TODAY_KEY}-C`,
+        site_name: '현장 C (송파구 잠실동 우수관로 #08)',
+        location: '서울 송파구 잠실동 우수관로 #08',
+        measurements: []
+      },
+      {
+        work_id: `W-${TODAY_KEY}-D`,
+        site_name: '현장 D (관악구 신림동 맨홀 #03)',
+        location: '서울 관악구 신림동 맨홀 #03',
+        measurements: [
+          {
+            measurement_id: `W-${TODAY_KEY}-D#1`,
+            o2: 20.8, co2: 0.04, co: 1, h2s: 0,
+            measurer: '박점검',
+            measured_at: minutesAgo(40).toISOString(),
+            received_at: new Date(minutesAgo(40).getTime() + 5000).toISOString(),
+            raw_status: 'APPROVED',
+            failed_items: [],
+            photo: null
+          }
+        ]
+      }
+    ];
+
+    const apiLogs = [
+      {
+        id: 'CS-002', method: 'GET', path: `/works?date=${TODAY}`, status: 200,
+        timestamp: formatDisplayFull(minutesAgo(1)),
+        body: { count: 4, summary: { APPROVED: 1, DENIED: 1, NO_RECORD: 1, EXPIRED: 1 } }
+      },
+      {
+        id: 'CS-001', method: 'POST', path: `/works/W-${TODAY_KEY}-A/measurements`, status: 201,
+        timestamp: formatDisplayFull(minutesAgo(5)),
+        body: { work_id: `W-${TODAY_KEY}-A`, status: 'APPROVED', failed_items: [], valid_minutes: 30 }
+      }
+    ];
+
+    function pushApiLog(id, method, path, status, body) {
+      apiLogs.unshift({ id, method, path, status, timestamp: formatDisplayFull(getVirtualNow()), body });
+      document.getElementById('api-log-badge').textContent = apiLogs.length;
+    }
+
+    function initModeBanner() {
+      const banner = document.getElementById('mode-banner');
+      const dot = document.getElementById('log-dot');
+      if (IS_LIVE_API) {
+        banner.className = 'bg-emerald-100 text-emerald-900 text-[12px] font-semibold px-4 py-1.5 text-center shrink-0 z-10';
+        banner.textContent = `AWS 서버리스 연동 모드 · ${API_BASE_URL}`;
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      } else {
+        banner.className = 'bg-amber-100 text-amber-900 text-[12px] font-semibold px-4 py-1.5 text-center shrink-0 z-10';
+        banner.textContent = '목업 모드 · 실제 API·DB 미연결 (브라우저 모의 처리)';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+      }
+    }
+
+    // 핵심 판정 로직
+    function evaluateWorkStatus(work) {
+      if (work.server_status) {
+        const latest = work.measurements && work.measurements[0] ? work.measurements[0] : null;
+        return { status: work.server_status, latest, elapsedMin: null, remainingMin: null };
+      }
+      if (!work.measurements || work.measurements.length === 0) {
+        return { status: 'NO_RECORD', latest: null, elapsedMin: null, remainingMin: null };
+      }
+      const latest = work.measurements[0];
+      const now = getVirtualNow();
+      const measuredAt = new Date(latest.measured_at);
+      const elapsedMin = Math.floor((now - measuredAt) / 60000);
+      if (latest.raw_status === 'DENIED') return { status: 'DENIED', latest, elapsedMin, remainingMin: 0 };
+      if (elapsedMin >= 30) return { status: 'EXPIRED', latest, elapsedMin, remainingMin: 0 };
+      return { status: 'APPROVED', latest, elapsedMin, remainingMin: Math.max(0, 30 - elapsedMin) };
+    }
+
+    function evaluateGasValues(o2, co2, co, h2s) {
+      const failed = [];
+      if (o2 < 18.0 || o2 >= 23.5) failed.push({ item: 'O₂', value: `${o2}%`, limit: '18.0% 이상 ~ 23.5% 미만' });
+      if (co2 >= 1.5) failed.push({ item: 'CO₂', value: `${co2}%`, limit: '1.5% 미만' });
+      if (co >= 30) failed.push({ item: 'CO', value: `${co} ppm`, limit: '30 ppm 미만' });
+      if (h2s >= 10) failed.push({ item: 'H₂S', value: `${h2s} ppm`, limit: '10 ppm 미만' });
+      return { status: failed.length === 0 ? 'APPROVED' : 'DENIED', failed_items: failed };
+    }
+
+    function renderStatusBadge(status) {
+      const map = {
+        APPROVED: { bg: 'bg-emerald-50 border-emerald-300 text-[#059669]', label: '작업 승인 (APPROVED)', icon: `<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>` },
+        DENIED: { bg: 'bg-red-50 border-red-300 text-[#DC2626]', label: '진입 금지 (DENIED)', icon: `<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>` },
+        NO_RECORD: { bg: 'bg-slate-100 border-slate-300 text-[#64748B]', label: '확인 불가 (NO_RECORD)', icon: `<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9 5.25h.008v.008H12v-.008z"/></svg>` },
+        EXPIRED: { bg: 'bg-amber-50 border-amber-300 text-[#D97706]', label: '재측정 필요 (EXPIRED)', icon: `<svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>` }
+      };
+      const cfg = map[status] || map.NO_RECORD;
+      return `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-bold ${cfg.bg}">${cfg.icon}<span>${cfg.label}</span></span>`;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function populateWorkSelect() {
+      const sel = document.getElementById('input-work-id');
+      const prev = sel.value;
+      sel.innerHTML = works.map(w => `<option value="${w.work_id}">${w.site_name} [${w.work_id}]</option>`).join('');
+      if (prev) sel.value = prev;
+    }
+
+    function setMeasuredAtNow() {
+      document.getElementById('input-measured-at').value = formatDateTimeLocal(getVirtualNow());
+    }
+
+    const PRESETS = {
+      T1: { v: ['20.9', '0.04', '0', '0'], msg: 'T1 정상 프리셋 입력' },
+      T2: { v: ['18.0', '0.04', '0', '0'], msg: 'T2 산소 18.0% (경계값, 통과) 입력' },
+      T3: { v: ['23.5', '0.04', '0', '0'], msg: 'T3 산소 23.5% (경계값, 미달) 입력' },
+      T4: { v: ['20.9', '0.04', '0', '10'], msg: 'T4 황화수소 10ppm (경계값, 미달) 입력' },
+      T5: { v: ['16.0', '0.04', '0', '0'], msg: 'T5 산소 결핍 16.0% 입력' },
+      T6: { v: ['150', '0.04', '0', '0'], msg: 'T6 입력 오류 (산소 150%) 입력' },
+      EXPIRED: { v: ['20.8', '0.04', '1', '0'], msg: '35분 전 측정 (유효시간 만료) 입력', pastMin: 35 }
+    };
+    function applyPreset(type) {
+      const p = PRESETS[type];
+      if (!p) return;
+      const now = getVirtualNow();
+      ['input-o2', 'input-co2', 'input-co', 'input-h2s'].forEach((id, i) => { document.getElementById(id).value = p.v[i]; });
+      document.getElementById('input-measurer').value = '김현장';
+      const work = works.find(w => w.work_id === document.getElementById('input-work-id').value);
+      let back = p.pastMin || 0;
+      while (work && work.measurements && work.measurements.some(m => formatDateTimeLocal(new Date(m.measured_at)) === formatDateTimeLocal(new Date(now.getTime() - back * 60000)))) back++;
+      document.getElementById('input-measured-at').value = formatDateTimeLocal(new Date(now.getTime() - back * 60000));
+      clearFieldErrors();
+      showToast(p.msg);
+    }
+
+    const FIELD_WRAPS = { o2: 'wrap-o2', co2: 'wrap-co2', co: 'wrap-co', h2s: 'wrap-h2s' };
+    function clearFieldErrors() {
+      Object.values(FIELD_WRAPS).forEach(id => {
+        const w = document.getElementById(id);
+        w.classList.remove('border-red-500', 'bg-red-50');
+        w.classList.add('border-slate-200', 'bg-slate-50');
+        const e = w.querySelector('.field-error');
+        if (e) e.remove();
+        w.querySelector('input').removeAttribute('aria-invalid');
+      });
+    }
+    function markFieldError(key, msg) {
+      const w = document.getElementById(FIELD_WRAPS[key]);
+      w.classList.remove('border-slate-200', 'bg-slate-50');
+      w.classList.add('border-red-500', 'bg-red-50');
+      w.querySelector('input').setAttribute('aria-invalid', 'true');
+      const p = document.createElement('p');
+      p.className = 'field-error text-[12px] font-semibold text-red-700 mt-1';
+      p.textContent = msg;
+      w.appendChild(p);
+    }
+
+    document.getElementById('btn-sample-photo').addEventListener('click', () => {
+      attachedPhoto = { name: 'gas_meter_sample_20261207.jpg', url: SAMPLE_PHOTO_URL };
+      updatePhotoPreview();
+      showToast('샘플 측정기 사진이 첨부되었습니다.');
+    });
+    document.getElementById('input-photo').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      attachedPhoto = { name: file.name, url: URL.createObjectURL(file) };
+      updatePhotoPreview();
+    });
+    function updatePhotoPreview() {
+      const box = document.getElementById('photo-preview-box');
+      if (attachedPhoto) {
+        document.getElementById('photo-preview-img').src = attachedPhoto.url;
+        document.getElementById('photo-preview-name').textContent = attachedPhoto.name;
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+    function clearPhoto() {
+      attachedPhoto = null;
+      document.getElementById('input-photo').value = '';
+      updatePhotoPreview();
+    }
+
+    // 폼 제출 (CS-001 POST — AWS 연동 모드 / 목업 모드 자동 분기)
+    document.getElementById('measurement-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const workId = document.getElementById('input-work-id').value;
+      const rawO2 = document.getElementById('input-o2').value.trim();
+      const rawCo2 = document.getElementById('input-co2').value.trim();
+      const rawCo = document.getElementById('input-co').value.trim();
+      const rawH2s = document.getElementById('input-h2s').value.trim();
+      const rawMeasuredAt = document.getElementById('input-measured-at').value;
+      const measurer = document.getElementById('input-measurer').value.trim();
+
+      const work = works.find(w => w.work_id === workId);
+      const errors = [];
+      clearFieldErrors();
+
+      const parseNum = (val, key, name, unit, min, max) => {
+        if (val === '' || isNaN(Number(val))) {
+          errors.push(`${name}: 숫자를 입력하세요 (${min}~${max}${unit})`);
+          markFieldError(key, `${name} 값을 확인하세요 (${min}~${max}${unit})`);
+          return null;
+        }
+        const num = Number(val);
+        if (num < min || num > max) {
+          errors.push(`${name}: 허용 범위 밖 (${min}~${max}${unit}, 입력값 ${val})`);
+          markFieldError(key, `${name} 값을 확인하세요 (${min}~${max}${unit})`);
+          return null;
+        }
+        return num;
+      };
+
+      const o2 = parseNum(rawO2, 'o2', '산소', '%', 0, 100);
+      const co2 = parseNum(rawCo2, 'co2', '이산화탄소', '%', 0, 100);
+      const co = parseNum(rawCo, 'co', '일산화탄소', 'ppm', 0, 10000);
+      const h2s = parseNum(rawH2s, 'h2s', '황화수소', 'ppm', 0, 10000);
+
+      let measuredDate = null;
+      if (!rawMeasuredAt) {
+        errors.push('측정 시각을 입력하세요.');
+      } else {
+        measuredDate = new Date(rawMeasuredAt);
+        if (measuredDate.getTime() > getVirtualNow().getTime() + 60000) {
+          errors.push('측정 시각은 현재 시각 이후(미래)로 입력할 수 없습니다.');
+        }
+      }
+      if (!measurer || measurer.length > 30) errors.push('측정자 이름을 1~30자로 입력하세요.');
+
+      if (errors.length > 0) {
+        pushApiLog('CS-001', 'POST', `/works/${workId}/measurements`, 400, { error: 'INVALID_INPUT', details: errors });
+        renderResultCard('ERROR_400', { errors });
+        return;
+      }
+
+      const failMode = document.getElementById('fail-mode').value;
+      if (failMode === 'NETWORK') { renderResultCard('NETWORK_FAIL', {}); return; }
+      if (failMode === 'ERROR_429') {
+        pushApiLog('CS-001', 'POST', `/works/${workId}/measurements`, 429, { message: 'Too Many Requests' });
+        renderResultCard('ERROR_429', {}); return;
+      }
+      if (failMode === 'ERROR_500') {
+        pushApiLog('CS-001', 'POST', `/works/${workId}/measurements`, 500, { error: 'STORAGE_UNAVAILABLE' });
+        renderResultCard('ERROR_500', {}); return;
+      }
+
+      // [LIVE MODE] 실제 AWS API Gateway 호출
+      if (IS_LIVE_API) {
+        const payload = { o2, co2, co, h2s, measured_at: measuredDate.toISOString(), measurer };
+        try {
+          const res = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/works/${encodeURIComponent(workId)}/measurements`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json().catch(() => ({}));
+          pushApiLog('CS-001', 'POST', `/works/${workId}/measurements`, res.status, data);
+          if (res.status === 400) { renderResultCard('ERROR_400', { errors: [data.message || '입력값 오류'] }); return; }
+          if (res.status === 429) { renderResultCard('ERROR_429', {}); return; }
+          if (res.status >= 500) { renderResultCard('ERROR_500', {}); return; }
+          const rec = {
+            measurement_id: data.measurement_id || `${workId}#${measuredDate.toISOString()}`,
+            o2, co2, co, h2s, measurer,
+            measured_at: data.measured_at || measuredDate.toISOString(),
+            received_at: data.received_at || new Date().toISOString(),
+            raw_status: data.status || 'DENIED',
+            failed_items: data.failed_items || [],
+            photo: attachedPhoto ? { ...attachedPhoto } : null
+          };
+          renderResultCard(rec.raw_status, { work, record: rec, isDuplicate: res.status === 200 });
+          await fetchDashboardFromServer();
+        } catch (err) {
+          pushApiLog('CS-001', 'POST', `/works/${workId}/measurements`, 0, { error: 'NETWORK_ERROR', message: String(err) });
+          renderResultCard('NETWORK_FAIL', {});
+        }
+        return;
+      }
+
+      // [DEMO MODE] 브라우저 내부 모의 처리
+      const existing = work.measurements.find(m => formatDateTimeLocal(new Date(m.measured_at)) === rawMeasuredAt);
+      const sameValues = existing && existing.o2 === o2 && existing.co2 === co2 && existing.co === co && existing.h2s === h2s;
+      if (existing && !sameValues) {
+        pushApiLog('CS-001', 'POST', `/works/${workId}/measurements`, 409, { error: 'CONFLICT', message: '같은 시각 다른 값 존재' });
+        renderResultCard('ERROR_400', { errors: ['같은 측정 시각에 다른 측정값이 이미 있습니다. (409)'] });
+        return;
+      }
+      if (existing) {
+        pushApiLog('CS-001', 'POST', `/works/${workId}/measurements`, 200, { message: '중복 전송 — 기존 판정 반환', status: existing.raw_status });
+        showToast('동일 시각 중복 전송: 기존 판정 결과를 반환했습니다.');
+        renderResultCard(evaluateWorkStatus(work).status, { work, record: existing, isDuplicate: true });
+        return;
+      }
+
+      const evalRes = evaluateGasValues(o2, co2, co, h2s);
+      const newRecord = {
+        measurement_id: `${workId}#${measuredDate.toISOString()}`,
+        o2, co2, co, h2s, measurer,
+        measured_at: measuredDate.toISOString(),
+        received_at: getVirtualNow().toISOString(),
+        raw_status: evalRes.status,
+        failed_items: evalRes.failed_items,
+        photo: attachedPhoto ? { ...attachedPhoto } : null
+      };
+      work.measurements.unshift(newRecord);
+      pushApiLog('CS-001', 'POST', `/works/${workId}/measurements`, 201, {
+        measurement_id: newRecord.measurement_id, work_id: workId, status: newRecord.raw_status, failed_items: newRecord.failed_items
+      });
+      renderResultCard(evaluateWorkStatus(work).status, { work, record: newRecord, isDuplicate: false });
+      renderDashboard();
+    });
+
+    async function fetchDashboardFromServer() {
+      if (!IS_LIVE_API) { renderDashboard(); return; }
+      try {
+        const res = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/works?date=${TODAY}`);
+        const data = await res.json();
+        pushApiLog('CS-002', 'GET', `/works?date=${TODAY}`, res.status, data);
+        if (Array.isArray(data)) {
+          works = data.map(item => ({
+            work_id: item.work_id,
+            site_name: item.site_name || item.work_id,
+            location: item.location || item.site_name || '',
+            server_status: item.status,
+            measurements: item.last_measured_at ? [{
+              measurement_id: `${item.work_id}#${item.last_measured_at}`,
+              o2: item.o2 ?? '-', co2: item.co2 ?? '-', co: item.co ?? '-', h2s: item.h2s ?? '-',
+              measurer: item.measurer || '-',
+              measured_at: item.last_measured_at,
+              received_at: item.received_at || item.last_measured_at,
+              raw_status: item.status,
+              failed_items: (item.failed_items || []).map(f => typeof f === 'string' ? { item: f, value: '', limit: '' } : f),
+              photo: null
+            }] : []
+          }));
+          populateWorkSelect();
+        }
+      } catch (err) {
+        pushApiLog('CS-002', 'GET', `/works?date=${TODAY}`, 0, { error: 'NETWORK_ERROR', message: String(err) });
+        showToast('서버 현황 조회에 실패했습니다.');
+      }
+      renderDashboard();
+    }
+
+    function renderResultCard(type, data) {
+      const box = document.getElementById('result-container');
+      box.classList.remove('hidden');
+      const failCard = (title, code, body, retryLabel) => `
+        <div class="rounded-2xl p-4 bg-white border-2 border-slate-500 shadow-sm space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">${title}</span>
+            <span class="text-[11px] font-bold bg-slate-200 text-slate-800 px-2 py-0.5 rounded-full">${code}</span>
+          </div>
+          <p class="text-sm font-bold text-[#DC2626]">아직 승인되지 않았습니다. 진입하지 마세요.</p>
+          <p class="text-xs text-slate-700">${body}</p>
+          <button type="button" onclick="resubmit()" class="w-full mt-1 bg-[#1B365D] hover:bg-[#142947] text-white text-sm font-bold py-2.5 rounded-xl transition">${retryLabel}</button>
+        </div>`;
+
+      if (type === 'NETWORK_FAIL') {
+        box.innerHTML = failCard('전송하지 못했습니다', '통신 불가', '현장 통신이 끊겨 측정값이 서버에 도달하지 않았습니다. 연결되면 다시 보내거나 감독관에게 전화로 확인받으세요.', '다시 보내기');
+      } else if (type === 'ERROR_500') {
+        box.innerHTML = failCard('저장하지 못했습니다', '500', '판정 기록이 저장되지 않아 승인을 표시하지 않습니다. 잠시 후 다시 시도하세요.', '다시 시도');
+      } else if (type === 'ERROR_429') {
+        box.innerHTML = failCard('요청이 많습니다', '429', '같은 시간대에 요청이 몰려 처리하지 못했습니다. 잠시 후 다시 보내 주세요.', '다시 보내기');
+      } else if (type === 'ERROR_400') {
+        box.innerHTML = `
+          <div class="rounded-2xl p-4 bg-purple-50 border-2 border-purple-300 text-purple-900 shadow-sm space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-purple-800">입력 오류 (400 INVALID_INPUT)</span>
+              <span class="text-[10px] font-bold bg-purple-200 text-purple-900 px-2 py-0.5 rounded-full">DB 저장 안 됨</span>
+            </div>
+            <ul class="list-disc pl-4 text-xs space-y-0.5 font-medium">${data.errors.map(err => `<li>${esc(err)}</li>`).join('')}</ul>
+          </div>`;
+      } else if (type === 'APPROVED') {
+        const validUntil = new Date(new Date(data.record.measured_at).getTime() + 30 * 60000);
+        box.innerHTML = `
+          <div class="rounded-2xl p-4 bg-emerald-50 border-2 border-[#059669] shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between">
+              ${renderStatusBadge('APPROVED')}
+              <span class="text-[11px] font-bold text-emerald-800">${IS_LIVE_API ? 'AWS 201' : '모의 201'}</span>
+            </div>
+            <div>
+              <p class="text-sm font-bold text-emerald-900">작업 진입 가능 (적정공기 통과)</p>
+              <p class="text-xs text-emerald-800 mt-0.5">${esc(data.work.site_name)}</p>
+            </div>
+            <div class="bg-white/80 rounded-xl p-2.5 text-xs text-slate-700 flex items-center justify-between border border-emerald-200">
+              <span>측정 시각: <strong>${formatDisplayTime(data.record.measured_at)}</strong></span>
+              <span class="text-emerald-700 font-bold">유효 만료: ${formatDisplayTime(validUntil)}</span>
+            </div>
+          </div>`;
+      } else if (type === 'DENIED') {
+        const failedList = (data.record.failed_items || []).map(f =>
+          `<li class="flex items-center justify-between bg-white/80 px-2.5 py-1.5 rounded-lg border border-red-200">
+            <span class="font-bold text-red-700">${esc(f.item)} ${esc(f.value)}</span>
+            <span class="text-[11px] text-slate-600">기준: ${esc(f.limit)}</span>
+          </li>`
+        ).join('');
+        box.innerHTML = `
+          <div class="rounded-2xl p-4 bg-red-50 border-2 border-[#DC2626] shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              ${renderStatusBadge('DENIED')}
+              <span class="text-[11px] font-bold text-red-800">${IS_LIVE_API ? 'AWS 201' : '모의 201'}</span>
+            </div>
+            <div>
+              <p class="text-sm font-bold text-red-900">절대 진입 금지 — 환기 후 재측정하세요</p>
+              <p class="text-xs text-red-800 mt-0.5">법정 적정공기 기준 미달 항목이 감지되었습니다.</p>
+            </div>
+            <ul class="space-y-1.5 text-xs">${failedList}</ul>
+          </div>`;
+      } else if (type === 'EXPIRED') {
+        box.innerHTML = `
+          <div class="rounded-2xl p-4 bg-amber-50 border-2 border-[#D97706] shadow-sm space-y-2">
+            <div class="flex items-center justify-between">
+              ${renderStatusBadge('EXPIRED')}
+              <span class="text-[10px] font-bold text-amber-800">유효시간 30분 초과</span>
+            </div>
+            <p class="text-sm font-bold text-amber-900">측정 후 30분이 지났습니다. 다시 측정하세요.</p>
+          </div>`;
+      }
+      box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function renderDashboard() {
+      const evaluated = works.map(w => ({ work: w, eval: evaluateWorkStatus(w) }));
+      const counts = { APPROVED: 0, DENIED: 0, NO_RECORD: 0, EXPIRED: 0 };
+      evaluated.forEach(item => counts[item.eval.status]++);
+
+      document.getElementById('summary-cards').innerHTML = `
+        <div class="bg-white rounded-2xl p-2.5 border border-emerald-200 text-center shadow-sm"><p class="text-[10px] font-bold text-[#059669]">작업 승인</p><p class="text-xl font-extrabold text-slate-900 mt-0.5">${counts.APPROVED}</p></div>
+        <div class="bg-white rounded-2xl p-2.5 border border-red-200 text-center shadow-sm"><p class="text-[10px] font-bold text-[#DC2626]">진입 금지</p><p class="text-xl font-extrabold text-slate-900 mt-0.5">${counts.DENIED}</p></div>
+        <div class="bg-white rounded-2xl p-2.5 border border-slate-200 text-center shadow-sm"><p class="text-[10px] font-bold text-[#64748B]">확인 불가</p><p class="text-xl font-extrabold text-slate-900 mt-0.5">${counts.NO_RECORD}</p></div>
+        <div class="bg-white rounded-2xl p-2.5 border border-amber-200 text-center shadow-sm"><p class="text-[10px] font-bold text-[#D97706]">재측정</p><p class="text-xl font-extrabold text-slate-900 mt-0.5">${counts.EXPIRED}</p></div>
+      `;
+
+      const filtered = (currentFilter === 'ALL' ? evaluated : evaluated.filter(item => item.eval.status === currentFilter))
+        .slice().sort((a, b) => STATUS_ORDER[a.eval.status] - STATUS_ORDER[b.eval.status]);
+
+      const mins = Math.floor((Date.now() - lastRefreshAt.getTime()) / 60000);
+      document.getElementById('last-refresh').textContent = `마지막 갱신 ${formatDisplayTime(lastRefreshAt)} (${mins === 0 ? '방금' : mins + '분 전'})`;
+
+      const listEl = document.getElementById('site-list');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center text-xs text-slate-400 border border-slate-200">해당 상태의 현장이 없습니다.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(({ work, eval: ev }) => {
+        let timeMeta = '측정 기록 없음';
+        if (ev.latest) {
+          const tStr = formatDisplayTime(ev.latest.measured_at);
+          if (ev.status === 'APPROVED' && ev.remainingMin !== null) timeMeta = `마지막 측정 ${tStr} · <span class="text-[#059669] font-bold">${ev.remainingMin}분 남음</span>`;
+          else if (ev.status === 'EXPIRED' && ev.elapsedMin !== null) timeMeta = `마지막 측정 ${tStr} · <span class="text-[#D97706] font-bold">${ev.elapsedMin}분 경과 (만료)</span>`;
+          else timeMeta = `마지막 측정 ${tStr} · 측정자 ${esc(ev.latest.measurer)}`;
+        }
+        const failedTags = (ev.latest && ev.latest.failed_items && ev.latest.failed_items.length > 0)
+          ? `<div class="flex flex-wrap gap-1 mt-2">${ev.latest.failed_items.map(f => `<span class="text-[10px] font-bold bg-red-100 text-red-700 px-2 py-0.5 rounded-md">미달: ${esc(f.item)} ${esc(f.value)}</span>`).join('')}</div>`
+          : '';
+        return `
+          <button type="button" onclick="openSiteDetail('${work.work_id}')" class="w-full text-left bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm hover:border-[#1B365D] transition cursor-pointer">
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div class="min-w-0">
+                <p class="text-[10px] font-mono text-slate-400">${work.work_id}</p>
+                <h3 class="text-sm font-bold text-slate-900 truncate mt-0.5">${esc(work.site_name)}</h3>
+              </div>
+              <svg class="w-4 h-4 text-slate-400 shrink-0 mt-1" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+            </div>
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              ${renderStatusBadge(ev.status)}
+              <span class="text-[11px] text-slate-500">${timeMeta}</span>
+            </div>
+            ${failedTags}
+          </button>`;
+      }).join('');
+    }
+
+    document.querySelectorAll('.filter-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll('.filter-chip').forEach(b => {
+          b.className = b.dataset.filter === currentFilter
+            ? 'filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-[#1B365D] text-white transition'
+            : 'filter-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 transition';
+        });
+        renderDashboard();
+      });
+    });
+
+    const simBtn = document.getElementById('btn-time-sim');
+    const simKnob = document.getElementById('btn-time-sim-knob');
+    simBtn.addEventListener('click', () => {
+      const isActive = timeOffsetMinutes === 0;
+      timeOffsetMinutes = isActive ? 35 : 0;
+      simBtn.setAttribute('aria-checked', String(isActive));
+      simBtn.classList.toggle('bg-[#D97706]', isActive);
+      simBtn.classList.toggle('bg-slate-300', !isActive);
+      simKnob.classList.toggle('translate-x-5', isActive);
+      simKnob.classList.toggle('translate-x-0', !isActive);
+      document.getElementById('sim-time-label').textContent = isActive
+        ? `기준 시각: +35분 경과 시뮬레이션 (${formatDisplayTime(getVirtualNow())})`
+        : '기준 시각: 현재 시각 (실시간)';
+      renderDashboard();
+      showToast(isActive ? '+35분 경과 시뮬레이션 적용됨' : '현재 시각으로 복원되었습니다.');
+    });
+
+    function openSiteDetail(workId) {
+      const work = works.find(w => w.work_id === workId);
+      const ev = evaluateWorkStatus(work);
+      document.getElementById('detail-work-id').textContent = work.work_id;
+      document.getElementById('detail-site-name').textContent = work.site_name;
+      const body = document.getElementById('detail-body');
+      if (!ev.latest) {
+        body.innerHTML = `<div class="bg-slate-50 rounded-xl p-5 text-center border border-slate-200"><p class="font-bold text-slate-700 text-sm">등록된 공기질 측정 기록이 없습니다.</p></div>`;
+      } else {
+        const m = ev.latest;
+        body.innerHTML = `
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            ${renderStatusBadge(ev.status)}
+            <span class="text-[10px] font-bold bg-blue-50 text-[#1B365D] px-2 py-1 rounded-lg border border-blue-200">법정 3년 보존 대상 기록</span>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 text-[11px] space-y-1">
+            <p><strong>O₂:</strong> ${m.o2}% · <strong>CO₂:</strong> ${m.co2}% · <strong>CO:</strong> ${m.co}ppm · <strong>H₂S:</strong> ${m.h2s}ppm</p>
+            <p><strong>측정자:</strong> ${esc(m.measurer)} · <strong>측정 시각:</strong> ${formatDisplayFull(m.measured_at)}</p>
+          </div>`;
+      }
+      document.getElementById('site-detail-modal').classList.remove('hidden');
+    }
+    function closeSiteDetail() { document.getElementById('site-detail-modal').classList.add('hidden'); }
+
+    document.getElementById('btn-open-api-log').addEventListener('click', () => {
+      document.getElementById('api-log-list').innerHTML = apiLogs.map(log => `
+        <div class="bg-slate-800/90 rounded-xl p-3 border border-slate-700 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-emerald-400">${log.id} ${log.method} ${esc(log.path)}</span>
+            <span class="px-1.5 py-0.5 rounded bg-slate-700 text-white text-[10px] font-bold">${log.status}</span>
+          </div>
+          <div class="text-[10px] text-slate-400">${log.timestamp}</div>
+          <pre class="bg-slate-950/80 text-slate-200 p-2 rounded-lg overflow-x-auto text-[10px]">${esc(JSON.stringify(log.body, null, 2))}</pre>
+        </div>`).join('');
+      document.getElementById('api-log-modal').classList.remove('hidden');
+    });
+    function closeApiLog() { document.getElementById('api-log-modal').classList.add('hidden'); }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.getElementById('view-register').classList.toggle('hidden', tab !== 'register');
+      document.getElementById('view-dashboard').classList.toggle('hidden', tab !== 'dashboard');
+      document.getElementById('tab-register').className = tab === 'register'
+        ? 'flex-1 flex flex-col items-center justify-center py-1.5 rounded-xl text-[#1B365D] bg-blue-50/80 font-bold transition cursor-pointer'
+        : 'flex-1 flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 hover:bg-slate-50 font-medium transition cursor-pointer';
+      document.getElementById('tab-dashboard').className = tab === 'dashboard'
+        ? 'flex-1 flex flex-col items-center justify-center py-1.5 rounded-xl text-[#1B365D] bg-blue-50/80 font-bold transition cursor-pointer'
+        : 'flex-1 flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 hover:bg-slate-50 font-medium transition cursor-pointer';
+      if (tab === 'dashboard') { lastRefreshAt = new Date(); fetchDashboardFromServer(); }
+    }
+
+    function refreshDashboard() { lastRefreshAt = new Date(); fetchDashboardFromServer(); showToast('현황을 새로 불러왔습니다.'); }
+    function resubmit() { document.getElementById('measurement-form').requestSubmit(); }
+
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeSiteDetail(); closeApiLog(); } });
+    window.addEventListener('DOMContentLoaded', () => {
+      initModeBanner();
+      populateWorkSelect();
+      setMeasuredAtNow();
+      fetchDashboardFromServer();
+    });
+  </script>
+</body>
+</html>
