@@ -613,7 +613,7 @@
     </select>
     </div>
     <div class="demo-row">
-    <span class="demo-label">시간 :</span>
+    <span class="demo-label" style="width:auto;white-space:nowrap;">승인 유효시간 :</span>
     <select id="valid-mode" class="time-btn" onchange="setValidMode(this.value)" aria-label="승인 유효시간">
       <option value="7200">유효 2시간</option>
       <option value="30">유효 30초 (시연)</option>
@@ -912,6 +912,10 @@
     const toMin = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return h * 60 + m; };
     const sortPauses = (arr) => arr.slice().sort((a, b) => toMin(a.start) - toMin(b.start));
     const nextPendingPause = (w) => sortPauses(w.pauses).find(p => !p.rechecked) || null;
+    // 재개 예정 시각이 지난 중단인지 (지났으면 '중단 중'이 아니라 '재개 후 재측정 없음')
+    const pauseEnded = (p) => { const [h, m] = p.end.split(':').map(Number); const d = new Date(BASE_NOW); d.setHours(h, m, 0, 0); return getVirtualNow() >= d; };
+    const upcomingPause = (w) => sortPauses(w.pauses).find(p => !p.rechecked && !pauseEnded(p)) || null;
+    const overduePauses = (w) => sortPauses(w.pauses).filter(p => !p.rechecked && pauseEnded(p));
     function pauseSummary(w) {
       if (!w.pauses.length) return '작업 예정 중단: 없음 (눌러서 추가)';
       const list = sortPauses(w.pauses).map(p => `${p.start}~${p.end} ${p.reason}${p.rechecked ? ' (재측정 완료)' : ''}`).join(' · ');
@@ -950,7 +954,7 @@
       'park01': { pw: 'Park!2026', name: '박점검', workIds: [`W-${TODAY_KEY}-A`, `W-${TODAY_KEY}-B`, `W-${TODAY_KEY}-D`] },
       'cha01':  { pw: 'Cha!2026',  name: '차승우', workIds: [`W-${TODAY_KEY}-B`, `W-${TODAY_KEY}-D`] },
       'choi01': { pw: 'Choi!2026', name: '최단일', workIds: [`W-${TODAY_KEY}-C`] },
-      'jung01': { pw: 'Jung!2026', name: '정다중', workIds: [`W-${TODAY_KEY}-A`, `W-${TODAY_KEY}-C`, `W-${TODAY_KEY}-D`] }
+      'jung01': { pw: 'Jung!2026', name: '정다중', workIds: [`W-${TODAY_KEY}-A`, `W-${TODAY_KEY}-C`, `W-${TODAY_KEY}-D`, `W-${TODAY_KEY}-E`] }
     };
     const SUPERVISORS = {
       'admin01': { pw: 'Admin!2026', name: '한감독' }
@@ -1021,11 +1025,27 @@
           raw_status: 'APPROVED',
           failed_items: []
         }]
+      },
+      {
+        // 시연용: 중단 없이 정상 승인된 현장 (현황판에 '작업 승인' 모습을 보여주기 위함)
+        work_id: `W-${TODAY_KEY}-E`,
+        short_name: '현장 E',
+        site_name: '현장 E (가상 · 상도동 맨홀 #07)',
+        pauses: [],
+        recheckApproved: false,
+        measurements: [{
+          measurement_id: `W-${TODAY_KEY}-E#1`,
+          o2: 20.9, co2: 0.04, co: 0, h2s: 0,
+          measurer: '정다중',
+          measured_at: minutesAgo(20).toISOString(),
+          raw_status: 'APPROVED',
+          failed_items: []
+        }]
       }
     ];
 
     const apiLogs = [
-      { id: 'CS-002', method: 'GET', path: `/works?date=${TODAY}`, status: 200, timestamp: formatDisplayFull(minutesAgo(1)), body: { count: 4, valid_seconds: 7200 } },
+      { id: 'CS-002', method: 'GET', path: `/works?date=${TODAY}`, status: 200, timestamp: formatDisplayFull(minutesAgo(1)), body: { count: 5, valid_seconds: 7200 } },
       { id: 'CS-001', method: 'POST', path: `/works/W-${TODAY_KEY}-A/measurements`, status: 201, timestamp: formatDisplayFull(minutesAgo(5)), body: { work_id: `W-${TODAY_KEY}-A`, status: 'APPROVED', valid_seconds: 7200 } }
     ];
 
@@ -1410,7 +1430,7 @@
       if (info.stage >= 2) return { k: 'alarm', short: '⚠️ 재측정 필요', info, ev };
       if (ev.status === 'DENIED') return { k: 'deny', short: '⛔ 진입 금지', info, ev };
       if (info.stage === 1) return { k: 'recheck', short: '🔔 재개 전 측정', info, ev };
-      if (ev.paused) return { k: 'paused', short: '⏸ 중단 중', info, ev };
+      if (ev.paused) return { k: 'paused', short: pauseEnded(ev.paused) ? '⚠️ 재개 후 미측정' : '⏸ 중단 중', info, ev };
       if (ev.status === 'EXPIRED') return { k: 'expired', short: '⌛ 승인 만료', info, ev };
       if (ev.status === 'NO_RECORD') return { k: 'none', short: '📋 측정 필요', info, ev };
       return { k: 'ok', short: '✅ 진입 가능', info, ev };
@@ -1447,7 +1467,7 @@
       } else if (h.k === 'paused') {
         const p = h.ev.paused;
         const early = m && m.raw_status === 'APPROVED' && new Date(m.measured_at) >= hhmmDate(p.start);
-        html = `<div class="t1">${head}</div><div class="t2">⏸ 작업 중단 중</div>
+        html = `<div class="t1">${head}</div><div class="t2">${pauseEnded(p) ? '⚠️ 재개 후 재측정 필요' : '⏸ 작업 중단 중'}</div>
           <div class="box"><div>${esc(p.reason)} · ${esc(p.start)}~${esc(p.end)} <span>재측정 구간 ${relWin(p)}</span></div></div>
           <div class="next">중단 전 승인으로는 재진입할 수 없습니다. 재측정 구간 안에 다시 측정해 승인을 받으세요.${early ? `<br>${formatDisplayTime(m.measured_at)} 측정값은 기준을 통과했지만 재측정 구간 전이라 승인으로 인정되지 않습니다.` : ''}</div>`;
       } else if (h.k === 'expired') {
@@ -1482,7 +1502,7 @@
       const pending = nextPendingPause(w);
       const left = w.pauses.filter(p => !p.rechecked).length;
       $id('work-pause-summary').textContent = pending
-        ? `📅 다음 중단 ${pending.start}~${pending.end} ${pending.reason} · 재측정 ${relWin(pending)}${left > 1 ? ` (외 ${left - 1}건)` : ''}`
+        ? `${pauseEnded(pending) ? '⚠️ 지난 중단' : '📅 다음 중단'} ${pending.start}~${pending.end} ${pending.reason} · 재측정 ${relWin(pending)}${pauseEnded(pending) ? ' · 아직 재측정 없음' : ''}${left > 1 ? ` (외 ${left - 1}건)` : ''}`
         : (w.pauses.length ? `📅 예정 중단 ${w.pauses.length}건 모두 재측정 완료` : '📅 예정 중단 없음 · 눌러서 추가');
 
       const resumeBtn = $id('btn-resume-work');
@@ -1602,9 +1622,14 @@
     }
 
     function retrySubmit() { $id('measurement-form').requestSubmit(); }
+    // 측정 시각: 사용자가 직접 바꾸지 않았다면 등록할 때마다 '지금'으로 다시 채움 (로그인 시각 고정 방지)
+    let measuredAtManual = false;
     function setMeasuredAtNow() {
       $id('input-measured-at').value = formatDateTimeLocal(getVirtualNow());
+      measuredAtManual = false;
     }
+    $id('input-measured-at').addEventListener('input', () => { measuredAtManual = true; });
+    setInterval(() => { if (!measuredAtManual) setMeasuredAtNow(); }, 15000);
 
     function evaluateWorkStatus(work) {
       if (!work.measurements || work.measurements.length === 0) return { status: 'NO_RECORD', latest: null };
@@ -1630,6 +1655,7 @@
 
     $id('measurement-form').addEventListener('submit', (e) => {
       e.preventDefault();
+      if (!measuredAtManual) setMeasuredAtNow();
       const w = getSelectedWork();
       // ---- 입력 검증 (IDD CS-001: 실패하면 400, 저장·판정하지 않음) ----
       ['input-o2', 'input-co2', 'input-co', 'input-h2s', 'input-measured-at', 'input-measurer'].forEach(id => $id(id).classList.remove('field-bad'));
@@ -1697,6 +1723,7 @@
         w.recheckApproved = false;
       }
       syncSelectedWorkUI();
+      setMeasuredAtNow();
       pushApiLog('CS-001', 'POST', `/works/${w.work_id}/measurements`, 201, { work_id: w.work_id, status: evalRes.status, valid_seconds: validSec });
       renderResult(evalRes.status, w, rec);
       renderDashboard();
@@ -1801,7 +1828,8 @@
       }
       const rows = filtered.map(({ work, eval: ev }) => {
         const m = ev.latest;
-        const nextP = nextPendingPause(work);
+        const nextP = upcomingPause(work);
+        const overdue = overduePauses(work);
         const pending = work.pauses.filter(p => !p.rechecked).length;
         const fails = m && m.failed_items.length
           ? m.failed_items.map(f => `<span class="fail-tag">${esc(f.item)} ${esc(f.value)}</span>`).join('')
@@ -1815,12 +1843,12 @@
           : '<span class="muted">-</span>';
         return `
           <tr class="${hasUnacted ? 'row-alarm' : ''}">
-            <td>${statusBadge(ev.status)}${ev.paused ? `<div class="sub-xs" style="color:#B45309;font-weight:700;margin-top:4px;">⏸ 중단 중 (${esc(ev.paused.start)}~${esc(ev.paused.end)}) · 이전 승인 정지</div>` : ''}${badges}</td>
+            <td>${statusBadge(ev.status)}${ev.paused ? (pauseEnded(ev.paused) ? `<div class="sub-xs" style="color:#B91C1C;font-weight:700;margin-top:4px;">재개 예정 ${esc(ev.paused.end)} 지남 · 재측정 승인 없음</div>` : `<div class="sub-xs" style="color:#B45309;font-weight:700;margin-top:4px;">⏸ 중단 중 (${esc(ev.paused.start)}~${esc(ev.paused.end)}) · 이전 승인 정지</div>`) : ''}${badges}</td>
             <td><button type="button" class="btn-link site-name" onclick="openDetail('${work.work_id}')">${esc(work.site_name)}</button><div class="site-id">${work.work_id} · 상세(가스 수치·이력)</div></td>
             <td>${m ? `<strong>${formatDisplayTime(m.measured_at)}</strong> <span class="sub-xs">${esc(m.measurer)}</span>${ev.status === 'APPROVED' ? `<div class="sub-xs" style="color:#047857;font-weight:700;">유효 남음 <span data-until="${validUntilOf(m).getTime()}">${fmtLeft(validUntilOf(m) - getVirtualNow())}</span></div>` : ''}` : '<span class="muted">기록 없음</span>'}</td>
             <td>${fails}</td>
             <td>${stageCell}</td>
-            <td>${nextP ? `<strong>${esc(nextP.start)}~${esc(nextP.end)}</strong> <span class="sub-xs">${esc(nextP.reason)}</span>${pending > 1 ? `<div class="sub-xs">외 ${pending - 1}건</div>` : ''}` : '<span class="muted">없음</span>'}</td>
+            <td>${nextP ? `<strong>${esc(nextP.start)}~${esc(nextP.end)}</strong> <span class="sub-xs">${esc(nextP.reason)}</span>${pending - overdue.length > 1 ? `<div class="sub-xs">외 ${pending - overdue.length - 1}건</div>` : ''}` : '<span class="muted">없음</span>'}${overdue.length ? `<div class="sub-xs" style="color:#B91C1C;font-weight:700;">지난 중단 ${overdue.map(p => `${esc(p.start)}~${esc(p.end)}`).join(', ')} · 재측정 없음</div>` : ''}</td>
           </tr>`;
       }).join('');
       $id('site-list').innerHTML = `
