@@ -1951,4 +1951,40 @@
   })();
 </script>
 </body>
+  <script>
+(function () {
+  const API_BASE = 'https://ssecb1mao1.execute-api.ap-northeast-2.amazonaws.com';
+  const banner = document.querySelector('.mode-banner');
+  if (banner) {
+    banner.textContent = 'AWS API 연동 모드 · 서울 리전(API Gateway + Lambda + DynamoDB)';
+    banner.style.background = '#DCFCE7';
+    banner.style.color = '#166534';
+  }
+
+  const form = document.getElementById('measurement-form');
+  if (form) {form.addEventListener('submit', async () => {
+      const workId = document.getElementById('input-work-id').value;
+      const o2 = Number(document.getElementById('input-o2').value);
+      const co2 = Number(document.getElementById('input-co2').value);
+      const co = Number(document.getElementById('input-co').value);
+      const h2s = Number(document.getElementById('input-h2s').value);
+      const rawAt = document.getElementById('input-measured-at').value;
+      const measurer = document.getElementById('input-measurer').value.trim();
+      if (!workId || !measurer || isNaN(o2)) return;
+
+      const measuredAt = rawAt ? new Date(rawAt).toISOString() : new Date().toISOString();
+      try {
+        const res = await fetch(`${API_BASE}/works/${workId}/measurements`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ o2, co2, co, h2s, measured_at: measuredAt, measurer })
+        });
+        console.log('AWS POST 결과:', res.status, await res.json());
+      } catch (e) { console.error('AWS POST 오류:', e); }
+    });
+  }
+})();
+</script>
+
+
 </html>
