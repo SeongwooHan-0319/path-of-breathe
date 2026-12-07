@@ -1,7 +1,4 @@
-from IPython.display import HTML, display
-
-# 이 셀은 그대로 실행하면 됩니다 (맨 위에 %%html 불필요)
-APP_HTML = r'''<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -419,7 +416,11 @@ APP_HTML = r'''<!DOCTYPE html>
     .mh-root .empty-note { font-size: 12px; color: #64748B; text-align: center; padding: 10px; background: #F8FAFC; border-radius: 10px; }
     .mh-root /* ===== 감독관 현황판: 웹(데스크톱) 레이아웃 ===== */
     body.wide-mode .demo-top-bar { max-width: 1200px; }
-    .mh-root .demo-top-bar { max-width: 560px !important; flex-wrap: wrap; }
+    .mh-root .demo-top-bar { max-width: 430px !important; flex-direction: column; align-items: stretch; gap: 8px; }
+    .mh-root .demo-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .mh-root .demo-row .demo-label { width: 40px; flex-shrink: 0; }
+    .mh-root select.time-btn { width: auto; padding: 5px 8px; }
+    .mh-root .demo-row .time-label { margin-left: auto; }
     .mh-root.wide-mode .demo-top-bar { max-width: 1200px !important; }
     .mh-root #app-shell.wide { max-width: 1200px; height: auto; min-height: 760px; border-radius: 16px; }
     .mh-root #app-shell.wide .nav-bar { position: static; order: 1; border-top: none; border-bottom: 1px solid #E2E8F0; justify-content: flex-start; padding: 8px 20px; }
@@ -499,23 +500,24 @@ APP_HTML = r'''<!DOCTYPE html>
     .mh-root .kind-measure { background: #E0F2FE; color: #075985; }
     .mh-root .kind-alarm { background: #FEE2E2; color: #B91C1C; }
     .mh-root .kind-action { background: #EDE9FE; color: #5B21B6; }
+    @keyframes mhBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+    .mh-root .alarm-badge.badge-btn { animation: mhBlink 1.6s ease-in-out infinite; }
+    .mh-root .alarm-badge.badge-btn:hover, .mh-root .alarm-badge.badge-btn:focus { animation-play-state: paused; opacity: 1; }
+    @media (prefers-reduced-motion: reduce) { .mh-root .alarm-badge.badge-btn { animation: none; } }
+    .mh-root .input-error-list { margin: 6px 0 0 18px; }
+    .mh-root .field-bad { border-color: #DC2626 !important; background: #FEF2F2 !important; }
     .mh-root .hidden { display: none !important; }
   </style>
+  <style>html, body { margin: 0; background: #E2E8F0; }</style>
 </head>
 <body>
 <div class="mh-root">
 
   <!-- 상단 시연용 상황 선택 바 -->
   <div class="demo-top-bar">
+    <div class="demo-row">
     <span class="demo-pill">시연용</span>
     <span class="demo-label">상황 :</span>
-    <select id="valid-mode" class="time-btn" onchange="setValidMode(this.value)" aria-label="승인 유효시간">
-      <option value="7200">유효 2시간</option>
-      <option value="30">유효 30초 (시연)</option>
-    </select>
-    <span id="sim-time-label" class="time-label">⏱ 실시간</span>
-    <button type="button" class="time-btn" onclick="shiftTime(15)" title="가상 시각을 15분 앞으로">+15분</button>
-    <button type="button" class="time-btn" onclick="shiftTime(0)" title="실제 현재 시각으로">실시간</button>
     <select id="demo-situation-select" class="demo-select" onchange="onSituationChange(this.value)">
       <option value="SELECT" selected>정상 · 문제 · 장애 선택 ▾</option>
       <optgroup label="정상 / 기준 초과 문제">
@@ -530,6 +532,17 @@ APP_HTML = r'''<!DOCTYPE html>
         <option value="FAULT_429">장애 — ③ 요청 급증 (429 제한)</option>
       </optgroup>
     </select>
+    </div>
+    <div class="demo-row">
+    <span class="demo-label">시간 :</span>
+    <select id="valid-mode" class="time-btn" onchange="setValidMode(this.value)" aria-label="승인 유효시간">
+      <option value="7200">유효 2시간</option>
+      <option value="30">유효 30초 (시연)</option>
+    </select>
+    <span id="sim-time-label" class="time-label">⏱ 실시간</span>
+    <button type="button" class="time-btn" onclick="shiftTime(15)" title="가상 시각을 15분 앞으로">+15분</button>
+    <button type="button" class="time-btn" onclick="shiftTime(0)" title="실제 현재 시각으로">실시간</button>
+    </div>
   </div>
 
   <div id="app-shell">
@@ -659,7 +672,7 @@ APP_HTML = r'''<!DOCTYPE html>
 
           <div>
             <label for="input-measurer" class="label-xs">측정자 이름 *</label>
-            <input id="input-measurer" type="text" maxlength="30" value="김현장" />
+            <input id="input-measurer" type="text" maxlength="30" placeholder="측정자 이름 (법정 기록 '성명', 필수)" />
           </div>
 
           <div>
@@ -1129,14 +1142,22 @@ APP_HTML = r'''<!DOCTYPE html>
     //  2단계: 재개 예정 시각, 아직 측정 없음        → 현장: 빨간 팝업 "재측정이 필요합니다"
     //  3단계: 재개 예정 30분 후 (구간 끝), 여전히 없음 → 감독관: 경보 "재개 예정 현장 미측정"
     const ALARM_WINDOW_MIN = 30;
-    const pauseEndDate = (p) => { const [h, m] = p.end.split(':').map(Number); const d = new Date(BASE_NOW); d.setHours(h, m, 0, 0); return d; };
+    const hhmmDate = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); const d = new Date(BASE_NOW); d.setHours(h, m, 0, 0); return d; };
+    const pauseEndDate = (p) => hhmmDate(p.end);
+    // 재측정으로 인정하는 시작 시각 = 중단 시작과 재측정 구간 시작(재개 예정 30분 전) 중 늦은 시각
+    // (짧은 중단에서 중단 전에 잰 값이 재측정으로 잘못 인정되지 않도록)
+    const recogStartOf = (start, end) => {
+      const s0 = hhmmDate(start);
+      const w0 = new Date(hhmmDate(end).getTime() - ALARM_WINDOW_MIN * 60000);
+      return s0 > w0 ? s0 : w0;
+    };
     function alarmInfo(w) {
       const now = getVirtualNow();
       let best = { stage: 0, pause: null };
       for (const p of sortPauses(w.pauses)) {
         if (p.rechecked) continue;
         const end = pauseEndDate(p);
-        const winStart = new Date(end.getTime() - ALARM_WINDOW_MIN * 60000);
+        const winStart = recogStartOf(p.start, p.end);
         const winEnd = new Date(end.getTime() + ALARM_WINDOW_MIN * 60000);
         const measured = w.measurements.some(m => new Date(m.measured_at) >= winStart);
         let stage = 0;
@@ -1164,15 +1185,13 @@ APP_HTML = r'''<!DOCTYPE html>
         if (!a) return;
         const key = `${w.work_id}#${a.pause.id}`;
         if (!alarmLog.find(x => x.key === key)) {
-          alarmLog.push({ key, work_id: w.work_id, pauseId: a.pause.id, reason: a.pause.reason, end: a.pause.end, raisedAt: a.winEnd.toISOString(), actions: [] });
+          alarmLog.push({ key, work_id: w.work_id, pauseId: a.pause.id, reason: a.pause.reason, start: a.pause.start, end: a.pause.end, raisedAt: a.winEnd.toISOString(), actions: [] });
         }
       });
     }
     function firstMeasureAfter(entry) {
       const w = works.find(x => x.work_id === entry.work_id);
-      const [h, m] = entry.end.split(':').map(Number);
-      const end = new Date(BASE_NOW); end.setHours(h, m, 0, 0);
-      const winStart = new Date(end.getTime() - ALARM_WINDOW_MIN * 60000);
+      const winStart = recogStartOf(entry.start, entry.end);
       return w.measurements.filter(x => new Date(x.measured_at) >= winStart)
         .sort((a, b) => new Date(a.measured_at) - new Date(b.measured_at))[0] || null;
     }
@@ -1306,7 +1325,7 @@ APP_HTML = r'''<!DOCTYPE html>
     }
     function relWin(p) {
       const end = pauseEndDate(p);
-      return `${formatDisplayTime(new Date(end.getTime() - ALARM_WINDOW_MIN * 60000))}~${formatDisplayTime(new Date(end.getTime() + ALARM_WINDOW_MIN * 60000))}`;
+      return `${formatDisplayTime(recogStartOf(p.start, p.end))}~${formatDisplayTime(new Date(end.getTime() + ALARM_WINDOW_MIN * 60000))}`;
     }
     function closeAlarm(clearQueue = false) {
       $id('alarm-modal').classList.add('hidden');
@@ -1488,12 +1507,31 @@ APP_HTML = r'''<!DOCTYPE html>
     $id('measurement-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const w = getSelectedWork();
-      const o2 = Number($id('input-o2').value);
-      const co2 = Number($id('input-co2').value);
-      const co = Number($id('input-co').value);
-      const h2s = Number($id('input-h2s').value);
+      // ---- 입력 검증 (IDD CS-001: 실패하면 400, 저장·판정하지 않음) ----
+      ['input-o2', 'input-co2', 'input-co', 'input-h2s', 'input-measured-at', 'input-measurer'].forEach(id => $id(id).classList.remove('field-bad'));
+      const errors = [];
+      const num = (id, label, max, unit) => {
+        const raw = $id(id).value.trim();
+        if (raw === '') { errors.push(`${label}: 값을 입력하세요 (0~${max}${unit})`); $id(id).classList.add('field-bad'); return null; }
+        if (!/^\d+(\.\d+)?$/.test(raw)) { errors.push(`${label}: 숫자만 입력하세요 (입력값 "${raw}")`); $id(id).classList.add('field-bad'); return null; }
+        const v = Number(raw);
+        if (v < 0 || v > max) { errors.push(`${label}: 허용 범위 밖 (0~${max}${unit}, 입력값 ${raw})`); $id(id).classList.add('field-bad'); return null; }
+        return v;
+      };
+      const o2 = num('input-o2', '산소', 100, '%');
+      const co2 = num('input-co2', '이산화탄소', 100, '%');
+      const co = num('input-co', '일산화탄소', 10000, 'ppm');
+      const h2s = num('input-h2s', '황화수소', 10000, 'ppm');
       const rawMeasuredAt = $id('input-measured-at').value;
-      const measurer = $id('input-measurer').value.trim() || '김현장';
+      if (!rawMeasuredAt) { errors.push('측정 시각을 입력하세요'); $id('input-measured-at').classList.add('field-bad'); }
+      else if (new Date(rawMeasuredAt).getTime() > getVirtualNow().getTime() + 60000) { errors.push('측정 시각은 현재 이후(미래)일 수 없습니다'); $id('input-measured-at').classList.add('field-bad'); }
+      const measurer = $id('input-measurer').value.trim();
+      if (!measurer) { errors.push("측정자 이름을 입력하세요 (법정 기록 '성명' 필수)"); $id('input-measurer').classList.add('field-bad'); }
+      if (errors.length) {
+        pushApiLog('CS-001', 'POST', `/works/${w.work_id}/measurements`, 400, { error: 'INVALID_INPUT', details: errors, saved: false });
+        renderResult('INVALID_INPUT', w, null, errors);
+        return;
+      }
 
       if (activeFaultMode === 'ERROR_429') {
         pushApiLog('CS-001', 'POST', `/works/${w.work_id}/measurements`, 429, { error: 'TOO_MANY_REQUESTS' });
@@ -1516,11 +1554,14 @@ APP_HTML = r'''<!DOCTYPE html>
         raw_status: evalRes.status,
         failed_items: evalRes.failed_items
       };
-      w.measurements.unshift(rec);
+      w.measurements.push(rec);
+      // 과거 시각으로 등록해도 '마지막 측정'이 꼬이지 않도록 측정 시각 최신순 정렬
+      w.measurements.sort((a, b) => new Date(b.measured_at) - new Date(a.measured_at));
       if (evalRes.status === 'APPROVED') {
-        const pending = nextPendingPause(w);
-        if (pending) pending.rechecked = true;
-        w.recheckApproved = !!pending;
+        // 측정 시각이 인정 시작 이후인 중단만 재측정 완료 (미래 중단은 그 구간이 오기 전까지 대기)
+        const target = sortPauses(w.pauses).find(p => !p.rechecked && measuredDate >= recogStartOf(p.start, p.end));
+        if (target) target.rechecked = true;
+        w.recheckApproved = !!target;
       } else {
         w.recheckApproved = false;
       }
@@ -1538,8 +1579,14 @@ APP_HTML = r'''<!DOCTYPE html>
       box.classList.remove('hidden');
       box.innerHTML = `<div class="result-box res-warn"><strong style="font-size:14px;">⏱ 재측정 필요 (유효시간 만료)</strong><p style="margin-top:4px;">${esc(w.site_name)} · ${formatDisplayTime(rec.measured_at)} 측정 후 ${validText()}${validSec < 60 ? '가' : '이'} 지났습니다. 승인이 만료되었으니 다시 측정하세요.</p><button type="button" class="btn-amber" onclick="focusMeasurementForm()">[ 재측정하기 ]</button></div>`;
     }
-    function renderResult(type, w, rec) {
+    function renderResult(type, w, rec, errors) {
       if (type !== 'APPROVED') lastApproved = null;
+      if (type === 'INVALID_INPUT') {
+        const box = $id('result-container');
+        box.classList.remove('hidden');
+        box.innerHTML = `<div class="result-box res-warn"><strong style="font-size:14px;">입력 오류 (400) · 저장·판정하지 않음</strong><p style="margin-top:4px;">아래 항목을 고친 뒤 다시 등록하세요. 입력 오류는 승인도 진입 금지도 아닙니다.</p><ul class="input-error-list">${errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
+        return;
+      }
       const box = $id('result-container');
       box.classList.remove('hidden');
       if (type === 'ERROR_429') {
@@ -1753,6 +1800,4 @@ APP_HTML = r'''<!DOCTYPE html>
   })();
 </script>
 </body>
-</html>'''
-
-display(HTML(APP_HTML))
+</html>
