@@ -1,6 +1,4 @@
-from IPython.display import HTML, display
-
-APP_HTML = r'''<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -486,7 +484,7 @@ APP_HTML = r'''<!DOCTYPE html>
     .mh-root .site-btn small { display:block; font-size:11px; font-weight:700; margin-top:2px; }
     .mh-root .site-btn.active { border-color:#1B365D; box-shadow:0 0 0 1px #1B365D inset; background:#F8FAFC; }
     .mh-root .s-deny, .mh-root .s-alarm { color:#B91C1C; } .mh-root .s-ok { color:#047857; }
-    .mh-root .s-recheck, .mh-root .s-expired { color:#B45309; } .mh-root .s-none { color:#475569; }
+    .mh-root .s-recheck, .mh-root .s-expired { color:#B45309; } .mh-root .s-none { color:#475569; } .mh-root .s-paused { color:#1E3A8A; }
 
     .mh-root .hero { border-radius:18px; padding:16px; margin-bottom:12px; color:#FFFFFF; }
     .mh-root .hero:empty { display:none; }
@@ -494,6 +492,7 @@ APP_HTML = r'''<!DOCTYPE html>
     .mh-root .hero.h-ok { background:#047857; }
     .mh-root .hero.h-recheck { background:#B45309; }
     .mh-root .hero.h-expired { background:#475569; }
+    .mh-root .hero.h-paused { background:#1E3A8A; }
     .mh-root .hero.h-none { background:#FFFFFF; color:#0F172A; border:2px dashed #94A3B8; }
     .mh-root .hero .t1 { font-size:12.5px; font-weight:700; opacity:.92; }
     .mh-root .hero .t2 { font-size:29px; font-weight:900; letter-spacing:-.5px; margin:2px 0 8px; line-height:1.2; }
@@ -619,9 +618,6 @@ APP_HTML = r'''<!DOCTYPE html>
       <option value="7200">유효 2시간</option>
       <option value="30">유효 30초 (시연)</option>
     </select>
-    <span id="sim-time-label" class="time-label">⏱ 실시간</span>
-    <button type="button" class="time-btn" onclick="shiftTime(15)" title="가상 시각을 15분 앞으로">+15분</button>
-    <button type="button" class="time-btn" onclick="shiftTime(0)" title="실제 현재 시각으로">실시간</button>
     </div>
   </div>
 
@@ -771,7 +767,6 @@ APP_HTML = r'''<!DOCTYPE html>
             <div id="sup-name" class="dash-sub" style="font-weight:700;color:#334155;"></div>
           </div>
           <div class="dash-actions">
-            <span id="sim-time-label-dash" class="sub-xs">기준 시각: 실시간</span>
             <button type="button" onclick="refreshDashboard()" class="chip">새로고침</button>
             <button type="button" onclick="logoutSupervisor()" class="chip">로그아웃</button>
           </div>
@@ -1356,39 +1351,25 @@ APP_HTML = r'''<!DOCTYPE html>
           alarmQueue.push({ kind: 'field', w, a });
         });
       }
-      if (view === 'dashboard' && currentSupervisor) {
-        works.forEach(w => {
-          const a = activeAlarm(w);
-          if (!a) return;
-          const key = `${w.work_id}#${a.pause.id}`;
-          if (shownSup.has(key)) return;
-          shownSup.add(key);
-          alarmQueue.push({ kind: 'sup', w, a });
-        });
-      }
+      // 감독관(3단계)은 팝업 없이 현황판 배지(깜빡임·맨 위 정렬)로만 알림 — 13일차 결정
       showNextAlarm();
     }
     function showNextAlarm() {
       if (alarmOpen) return;
       while (alarmQueue.length) {
         const item = alarmQueue.shift();
-        if (!(item.kind === 'field' ? fieldAlarm(item.w) : activeAlarm(item.w))) continue;   // 그사이 측정이 등록되면 건너뜀
-        if (item.kind !== (currentView() === 'register' ? 'field' : 'sup')) continue;
+        if (item.kind !== 'field' || !fieldAlarm(item.w)) continue;   // 현장 팝업만 사용 · 그사이 측정이 등록되면 건너뜀
+        if (currentView() !== 'register') continue;
         alarmOpen = item;
         const p = item.a.pause;
         const title = $id('alarm-title');
         const text = $id('alarm-text');
         const btn = $id('alarm-action');
-        if (item.kind === 'field') {
+        {
           title.textContent = '재측정이 필요합니다';
           text.innerHTML = `<strong>${esc(item.w.short_name)} · ${esc(p.reason)}</strong> 후 재측정 기록이 없습니다.<br>측정 전에는 진입하지 마세요.<div class="sub-xs" style="margin-top:6px;">재개 예정 ${esc(p.end)} · 재측정 구간 ${relWin(p)}</div>`;
           btn.textContent = '지금 재측정하기';
           btn.onclick = () => { const w = item.w; closeAlarm(); goRecheck(w); };
-        } else {
-          title.textContent = '재개 예정 현장 미측정';
-          text.innerHTML = `<strong>${esc(item.w.short_name)}</strong> · 재개 예정 <strong>${esc(p.end)}</strong> 이후 측정 기록이 없습니다.<br>현장을 확인하세요.<div class="sub-xs" style="margin-top:6px;">${esc(item.w.site_name)} · ${esc(p.reason)}</div>`;
-          btn.textContent = '현장 상세 보기';
-          btn.onclick = () => { const w = item.w; closeAlarm(); openDetail(w.work_id); };
         }
         $id('alarm-modal').classList.remove('hidden');
         btn.focus();
@@ -1429,6 +1410,7 @@ APP_HTML = r'''<!DOCTYPE html>
       if (info.stage >= 2) return { k: 'alarm', short: '⚠️ 재측정 필요', info, ev };
       if (ev.status === 'DENIED') return { k: 'deny', short: '⛔ 진입 금지', info, ev };
       if (info.stage === 1) return { k: 'recheck', short: '🔔 재개 전 측정', info, ev };
+      if (ev.paused) return { k: 'paused', short: '⏸ 중단 중', info, ev };
       if (ev.status === 'EXPIRED') return { k: 'expired', short: '⌛ 승인 만료', info, ev };
       if (ev.status === 'NO_RECORD') return { k: 'none', short: '📋 측정 필요', info, ev };
       return { k: 'ok', short: '✅ 진입 가능', info, ev };
@@ -1462,6 +1444,12 @@ APP_HTML = r'''<!DOCTYPE html>
         html = `<div class="t1">${head}</div><div class="t2">🔔 재개 전 재측정</div>
           <div class="box"><div>${esc(p.reason)} · 재개 예정 ${esc(p.end)} <span>구간 ${relWin(p)}</span></div></div>
           <div class="next">재개 예정 시각 전에 측정값을 등록하세요. 통과해야 작업을 재개할 수 있습니다.</div>${btn('재측정하기 ↓')}`;
+      } else if (h.k === 'paused') {
+        const p = h.ev.paused;
+        const early = m && m.raw_status === 'APPROVED' && new Date(m.measured_at) >= hhmmDate(p.start);
+        html = `<div class="t1">${head}</div><div class="t2">⏸ 작업 중단 중</div>
+          <div class="box"><div>${esc(p.reason)} · ${esc(p.start)}~${esc(p.end)} <span>재측정 구간 ${relWin(p)}</span></div></div>
+          <div class="next">중단 전 승인으로는 재진입할 수 없습니다. 재측정 구간 안에 다시 측정해 승인을 받으세요.${early ? `<br>${formatDisplayTime(m.measured_at)} 측정값은 기준을 통과했지만 재측정 구간 전이라 승인으로 인정되지 않습니다.` : ''}</div>`;
       } else if (h.k === 'expired') {
         html = `<div class="t1">${head} · 마지막 승인 ${formatDisplayTime(m.measured_at)}</div><div class="t2">⌛ 승인 만료</div>
           <div class="next">측정 후 유효시간 ${validText()}${validSec < 60 ? '가' : '이'} 지났습니다. 진입 전에 다시 측정하세요.</div>${btn('다시 측정하기 ↓')}`;
@@ -1502,7 +1490,9 @@ APP_HTML = r'''<!DOCTYPE html>
       if (w.recheckApproved && evaluateWorkStatus(w).status === 'EXPIRED') {
         resumeBtn.disabled = true;
         resumeBtn.classList.remove('active');
-        resumeBtn.textContent = '작업 재개 불가 (승인 유효시간 만료 · 재측정 필요)';
+        resumeBtn.textContent = evaluateWorkStatus(w).paused
+          ? '작업 재개 불가 (중단 중 · 재측정 구간에 재측정 필요)'
+          : '작업 재개 불가 (승인 유효시간 만료 · 재측정 필요)';
       } else if (w.recheckApproved) {
         resumeBtn.disabled = false;
         resumeBtn.classList.add('active');
@@ -1611,6 +1601,7 @@ APP_HTML = r'''<!DOCTYPE html>
       showToast(left ? `${w.short_name} 작업 재개 · 남은 중단 ${left}건` : `${w.short_name} 작업이 재개되었습니다.`);
     }
 
+    function retrySubmit() { $id('measurement-form').requestSubmit(); }
     function setMeasuredAtNow() {
       $id('input-measured-at').value = formatDateTimeLocal(getVirtualNow());
     }
@@ -1620,6 +1611,10 @@ APP_HTML = r'''<!DOCTYPE html>
       const latest = work.measurements[0];
       const elapsedSec = (getVirtualNow() - new Date(latest.measured_at)) / 1000;
       if (latest.raw_status === 'DENIED') return { status: 'DENIED', latest };
+      // S2: 중단이 시작됐고 아직 재측정 승인이 없으면, 이전 승인은 효력 정지 → 재측정 필요
+      const now = getVirtualNow();
+      const paused = sortPauses(work.pauses || []).find(p => !p.rechecked && now >= hhmmDate(p.start));
+      if (paused) return { status: 'EXPIRED', latest, paused };
       if (elapsedSec >= validSec) return { status: 'EXPIRED', latest };
       return { status: 'APPROVED', latest };
     }
@@ -1669,7 +1664,7 @@ APP_HTML = r'''<!DOCTYPE html>
       }
       if (activeFaultMode === 'NETWORK' || activeFaultMode === 'ERROR_500') {
         pushApiLog('CS-001', 'POST', `/works/${w.work_id}/measurements`, activeFaultMode === 'NETWORK' ? 0 : 500, { error: activeFaultMode });
-        renderResult('UNAVAILABLE', w, null);
+        renderResult(activeFaultMode === 'NETWORK' ? 'NETWORK' : 'ERROR_500', w, null);
         return;
       }
 
@@ -1683,6 +1678,13 @@ APP_HTML = r'''<!DOCTYPE html>
         raw_status: evalRes.status,
         failed_items: evalRes.failed_items
       };
+      // D1: 같은 현장·같은 측정 시각(초 단위) 기록이 이미 있으면 409, 저장하지 않음
+      const secKey = (d) => `${w.work_id}#${new Date(d).toISOString().slice(0, 19)}`;
+      if (w.measurements.some(m => secKey(m.measured_at) === secKey(rec.measured_at))) {
+        pushApiLog('CS-001', 'POST', `/works/${w.work_id}/measurements`, 409, { error: 'DUPLICATE_MEASUREMENT', measurement_id: secKey(rec.measured_at), saved: false });
+        renderResult('DUPLICATE', w, rec);
+        return;
+      }
       w.measurements.push(rec);
       // 과거 시각으로 등록해도 '마지막 측정'이 꼬이지 않도록 측정 시각 최신순 정렬
       w.measurements.sort((a, b) => new Date(b.measured_at) - new Date(a.measured_at));
@@ -1716,8 +1718,13 @@ APP_HTML = r'''<!DOCTYPE html>
         box.innerHTML = `<div class="result-box res-warn"><strong style="font-size:14px;">입력 오류 (400) · 저장·판정하지 않음</strong><p style="margin-top:4px;">아래 항목을 고친 뒤 다시 등록하세요. 입력 오류는 승인도 진입 금지도 아닙니다.</p><ul class="input-error-list">${errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
       } else if (type === 'ERROR_429') {
         box.innerHTML = `<div class="result-box res-warn"><strong>요청이 많아 일시 지연되었습니다 (429)</strong><p style="margin-top:4px;">중복 전송을 멈추고 잠시 후 다시 시도하세요. 진입은 보류됩니다.</p></div>`;
-      } else if (type === 'UNAVAILABLE') {
-        box.innerHTML = `<div class="result-box res-denied"><strong>현재 판정/저장 연결이 원활하지 않습니다</strong><p style="margin-top:4px;">승인이 확정되지 않았으니 진입하지 마세요. 위 상태 카드는 마지막으로 저장된 판정입니다.</p></div>`;
+      } else if (type === 'NETWORK' || type === 'ERROR_500') {
+        const retryBtn = `<button type="button" class="btn-amber" onclick="retrySubmit()">[ 다시 전송 ]</button>`;
+        box.innerHTML = type === 'NETWORK'
+          ? `<div class="result-box res-denied"><strong style="font-size:14px;">① 서버에 연결되지 않았습니다 · 전송 안 됨</strong><p style="margin-top:4px;">측정값이 서버에 도착하지 않아 판정·저장되지 않았습니다. 승인이 없으니 진입하지 마세요.</p><p style="margin-top:4px;">자동으로 다시 보내지 않습니다. 입력값은 화면에 남아 있으니 통신이 되는 곳에서 <strong>[다시 전송]</strong>을 눌러 주세요. 계속 연결되지 않으면 종이 측정 기록지에 적고 감독관에게 전화로 보고하세요.</p>${retryBtn}</div>`
+          : `<div class="result-box res-denied"><strong style="font-size:14px;">② 서버 저장 실패 (500) · 기록 안 됨</strong><p style="margin-top:4px;">서버에는 도착했지만 기록을 저장하지 못해 판정하지 않았습니다. 승인이 없으니 진입하지 마세요.</p><p style="margin-top:4px;">자동으로 다시 보내지 않습니다. 잠시 후 <strong>[다시 전송]</strong>을 한 번만 눌러 주세요. 같은 측정 시각으로 다시 보내도 중복 저장되지 않습니다.</p>${retryBtn}</div>`;
+      } else if (type === 'DUPLICATE') {
+        box.innerHTML = `<div class="result-box res-warn"><strong style="font-size:14px;">이미 등록된 측정입니다 (409) · 중복 저장하지 않음</strong><p style="margin-top:4px;">${esc(w.site_name)} · ${formatDisplayTime(rec.measured_at)} 측정 기록이 이미 있습니다. 판정은 처음 등록된 기록을 따릅니다. 새로 측정했다면 측정 시각을 확인한 뒤 다시 등록하세요.</p></div>`;
       }
       box.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
@@ -1808,7 +1815,7 @@ APP_HTML = r'''<!DOCTYPE html>
           : '<span class="muted">-</span>';
         return `
           <tr class="${hasUnacted ? 'row-alarm' : ''}">
-            <td>${statusBadge(ev.status)}${badges}</td>
+            <td>${statusBadge(ev.status)}${ev.paused ? `<div class="sub-xs" style="color:#B45309;font-weight:700;margin-top:4px;">⏸ 중단 중 (${esc(ev.paused.start)}~${esc(ev.paused.end)}) · 이전 승인 정지</div>` : ''}${badges}</td>
             <td><button type="button" class="btn-link site-name" onclick="openDetail('${work.work_id}')">${esc(work.site_name)}</button><div class="site-id">${work.work_id} · 상세(가스 수치·이력)</div></td>
             <td>${m ? `<strong>${formatDisplayTime(m.measured_at)}</strong> <span class="sub-xs">${esc(m.measurer)}</span>${ev.status === 'APPROVED' ? `<div class="sub-xs" style="color:#047857;font-weight:700;">유효 남음 <span data-until="${validUntilOf(m).getTime()}">${fmtLeft(validUntilOf(m) - getVirtualNow())}</span></div>` : ''}` : '<span class="muted">기록 없음</span>'}</td>
             <td>${fails}</td>
@@ -1896,8 +1903,8 @@ APP_HTML = r'''<!DOCTYPE html>
     function shiftTime(min) {
       timeOffsetMinutes = min === 0 ? 0 : timeOffsetMinutes + min;
       const label = timeOffsetMinutes === 0 ? '⏱ 실시간' : `⏱ +${timeOffsetMinutes}분 (${formatDisplayTime(getVirtualNow())})`;
-      $id('sim-time-label').textContent = label;
-      $id('sim-time-label-dash').textContent = timeOffsetMinutes === 0 ? '기준 시각: 실시간' : `기준 시각: 가상 ${formatDisplayTime(getVirtualNow())} (+${timeOffsetMinutes}분)`;
+      if ($id('sim-time-label')) $id('sim-time-label').textContent = label;
+      if ($id('sim-time-label-dash')) $id('sim-time-label-dash').textContent = timeOffsetMinutes === 0 ? '기준 시각: 실시간' : `기준 시각: 가상 ${formatDisplayTime(getVirtualNow())} (+${timeOffsetMinutes}분)`;
       syncSelectedWorkUIIfLogged();
       if (currentView() === 'dashboard' && currentSupervisor) renderDashboard();
       checkAlarms();
@@ -1940,10 +1947,8 @@ APP_HTML = r'''<!DOCTYPE html>
     setInterval(() => { syncSelectedWorkUIIfLogged(); if (currentView() === 'dashboard' && currentSupervisor) renderDashboard(); checkAlarms(); }, 30000);
   
     // HTML의 onclick 등에서 부르는 함수들을 전역에 연결
-    Object.assign(window, { quickAction, setValidMode, openActionModal, closeActionModal, recordAction, addPause, closeAlarm, closeApiLog, closeDetail, closePauseModal, deletePause, focusMeasurementForm, loginSupervisor, loginUser, logoutSupervisor, logoutUser, onSituationChange, openDetail, openPauseModal, refreshDashboard, resumeWork, selectAssignedSite, setMeasuredAtNow, shiftTime, switchTab, syncSelectedWorkUI });
+    Object.assign(window, { retrySubmit, quickAction, setValidMode, openActionModal, closeActionModal, recordAction, addPause, closeAlarm, closeApiLog, closeDetail, closePauseModal, deletePause, focusMeasurementForm, loginSupervisor, loginUser, logoutSupervisor, logoutUser, onSituationChange, openDetail, openPauseModal, refreshDashboard, resumeWork, selectAssignedSite, setMeasuredAtNow, shiftTime, switchTab, syncSelectedWorkUI });
   })();
 </script>
 </body>
-</html>'''
-
-display(HTML(APP_HTML))
+</html>
