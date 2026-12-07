@@ -1950,5 +1950,73 @@
     Object.assign(window, { retrySubmit, quickAction, setValidMode, openActionModal, closeActionModal, recordAction, addPause, closeAlarm, closeApiLog, closeDetail, closePauseModal, deletePause, focusMeasurementForm, loginSupervisor, loginUser, logoutSupervisor, logoutUser, onSituationChange, openDetail, openPauseModal, refreshDashboard, resumeWork, selectAssignedSite, setMeasuredAtNow, shiftTime, switchTab, syncSelectedWorkUI });
   })();
 </script>
+<script>
+(function () {
+  const API_BASE = 'https://3wizgxeddh.execute-api.ap-northeast-2.amazonaws.com';
+  const banner = document.querySelector('.mode-banner');
+  if (banner) {
+    banner.textContent = 'AWS API 연동 모드 · 서울 리전(API Gateway + Lambda + DynamoDB)';
+    banner.style.background = '#DCFCE7';
+    banner.style.color = '#166534';
+  }
+
+  // 한국 시간(+09:00) ISO 문자열로 변환
+  const toKstIso = (d) => {
+    const p = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}+09:00`;
+  };
+
+  const form = document.getElementById('measurement-form');
+  if (form) {
+    form.addEventListener('submit', async () => {
+      const workId = document.getElementById('input-work-id').value;
+      const rawO2 = document.getElementById('input-o2').value.trim();
+      const rawCo2 = document.getElementById('input-co2').value.trim();
+      const rawCo = document.getElementById('input-co').value.trim();
+      const rawH2s = document.getElementById('input-h2s').value.trim();
+      const rawAt = document.getElementById('input-measured-at').value;
+      const measurer = document.getElementById('input-measurer').value.trim();
+
+      // V1~V5: 빈칸·숫자 아님·범위 밖·측정자 공백이면 AWS로 전송 차단
+      const isNum = (s) => /^\d+(\.\d+)?$/.test(s);
+      if (!workId || !measurer || !rawAt) return;
+      if (![rawO2, rawCo2, rawCo, rawH2s].every(isNum)) return;
+
+      const o2 = Number(rawO2), co2 = Number(rawCo2), co = Number(rawCo), h2s = Number(rawH2s);
+      if (o2 > 100 || co2 > 100 || co > 10000 || h2s > 10000) return;
+
+      // V6: 미래 시각 차단
+      const measuredDate = new Date(rawAt);
+      if (measuredDate.getTime() > Date.now() + 60000) return;
+
+      const measuredAt = toKstIso(measuredDate);
+      try {
+        const res = await fetch(`${API_BASE}/works/${workId}/measurements`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ o2, co2, co, h2s, measured_at: measuredAt, measurer })
+        });
+        console.log('AWS POST 결과:', res.status, await res.json());
+      } catch (e) {
+        console.error('AWS POST 오류:', e);
+      }
+    });
+  }
+
+  const origRefresh = window.refreshDashboard;
+  if (typeof origRefresh === 'function') {
+    window.refreshDashboard = async function () {
+      origRefresh();
+      const today = toKstIso(new Date()).slice(0, 10);
+      try {
+        const res = await fetch(`${API_BASE}/works?date=${today}`);
+        console.log('AWS GET 결과:', res.status, await res.json());
+      } catch (e) {
+        console.error('AWS GET 오류:', e);
+      }
+    };
+  }
+})();
+</script>
 </body>
 </html>
