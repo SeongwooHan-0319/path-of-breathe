@@ -586,6 +586,39 @@
     .mh-root .input-error-list { margin: 6px 0 0 18px; }
     .mh-root .field-bad { border-color: #DC2626 !important; background: #FEF2F2 !important; }
     .mh-root .hidden { display: none !important; }
+    /* ===== [안전 기능 추가] 작업 전 안전 준비 · 다국어 진입 금지 · 감시인 생존 확인 ===== */
+    .mh-root .prep-box { border: 1px solid #CBD5E1; border-radius: 12px; padding: 10px 12px; background: #F8FAFC; }
+    .mh-root .prep-box.bad { border-color: #DC2626; background: #FEF2F2; }
+    .mh-root .prep-item { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #1E293B; padding: 5px 0; cursor: pointer; }
+    .mh-root .prep-item input { width: 18px; height: 18px; margin: 0; flex: none; }
+    .mh-root .prep-count { font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #E2E8F0; color: #334155; }
+    .mh-root .prep-count.done { background: #D1FAE5; color: #047857; }
+    .mh-root .entry-sign { margin: 8px 0 2px; background: #FFFFFF; border-radius: 12px; padding: 10px 12px; display: flex; gap: 12px; align-items: center; }
+    .mh-root .entry-sign .es-icon { font-size: 46px; line-height: 1; flex: none; }
+    .mh-root .entry-sign .es-langs { font-size: 13px; font-weight: 800; line-height: 1.55; }
+    .mh-root .entry-sign .es-langs span { white-space: nowrap; }
+    .mh-root .entry-sign.no { color: #B91C1C; }
+    .mh-root .entry-sign.ok { color: #047857; }
+    .mh-root .entry-sign .es-main { font-size: 17px; font-weight: 900; letter-spacing: .3px; }
+    .mh-root .hero.h-sos { background: #7F1D1D; box-shadow: 0 0 0 4px #FCA5A5; }
+    .mh-root .watch-line { margin-top: 10px; font-size: 13px; font-weight: 700; background: rgba(255,255,255,.16); border-radius: 10px; padding: 8px 10px; }
+    .mh-root .btn-watch { display: block; width: 100%; margin-top: 10px; background: rgba(255,255,255,.95); color: #047857; border: none; border-radius: 12px; padding: 11px; font-size: 14px; font-weight: 900; cursor: pointer; }
+    .mh-root .watch-count { font-size: 32px; font-weight: 900; text-align: center; color: #B91C1C; margin: 6px 0; font-variant-numeric: tabular-nums; }
+    .mh-root .rescue-steps { margin: 8px 0 0; padding-left: 0; list-style: none; }
+    .mh-root .rescue-steps li { display: flex; gap: 8px; align-items: flex-start; padding: 7px 0; border-top: 1px dashed #FCA5A5; font-weight: 700; }
+    .mh-root .rescue-steps li:first-child { border-top: none; }
+    .mh-root .rescue-steps b { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #B91C1C; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+    .mh-root .hero .rescue-steps li { border-top-color: rgba(255,255,255,.3); }
+    .mh-root .hero .rescue-steps b { background: #FFFFFF; color: #7F1D1D; }
+    .mh-root .q-item.q-sos { background: #7F1D1D; color: #FFFFFF; border: 2px solid #FCA5A5; }
+    .mh-root .q-item.q-sos .q-desc { color: #FEE2E2; }
+    .mh-root .q-item.q-sos .q-btn { background: #FFFFFF; color: #7F1D1D; }
+    .mh-root .sos-badge { display: inline-block; margin-top: 6px; background: #7F1D1D; color: #FFFFFF; font-weight: 800; font-size: 12px; padding: 4px 8px; border-radius: 8px; animation: mhBlink 1.2s ease-in-out infinite; }
+    .mh-root .site-table tr.row-sos td { background: #FEE2E2; }
+    .mh-root .site-table tr.row-sos td:first-child { box-shadow: inset 6px 0 0 #7F1D1D; }
+    .mh-root .kind-watch { background: #FEF3C7; color: #92400E; }
+    .mh-root .kind-sos { background: #7F1D1D; color: #FFFFFF; }
+    @media (prefers-reduced-motion: reduce) { .mh-root .sos-badge { animation: none; } }
   </style>
   <style>html, body { margin: 0; background: #E2E8F0; }</style>
 </head>
@@ -604,6 +637,10 @@
         <option value="ISSUE_H2S">문제 — 황화수소 12ppm 초과 (진입 금지)</option>
         <option value="ISSUE_O2">문제 — 산소 16.5% 결핍 (진입 금지)</option>
         <option value="ISSUE_CO">문제 — 일산화탄소 45ppm 초과 (진입 금지)</option>
+        <option value="ISSUE_PREP">문제 — 가스 정상, 감시인 미배치 (진입 금지)</option>
+      </optgroup>
+      <optgroup label="작업 중 안전 (확장 · 목업)">
+        <option value="WATCH_DEMO">작업 중 — 감시인 확인 무응답 → 구조 경보 (빠른 시연)</option>
       </optgroup>
       <optgroup label="장애 (승인 차단 검증)">
         <option value="FAULT_NETWORK">장애 — ① 현장 통신 불가 (미도달)</option>
@@ -732,6 +769,18 @@
             </div>
           </div>
 
+          <div id="prep-box" class="prep-box">
+            <div class="row-between" style="margin-bottom:4px;">
+              <span class="form-title">작업 전 안전 준비 (승인 조건)</span>
+              <span id="prep-count" class="prep-count">0/4</span>
+            </div>
+            <label class="prep-item"><input type="checkbox" class="prep-chk" value="VENT" />🌀 환기 실시 (측정 전 충분히 환기)</label>
+            <label class="prep-item"><input type="checkbox" class="prep-chk" value="WATCH" />👀 감시인 맨홀 밖 배치</label>
+            <label class="prep-item"><input type="checkbox" class="prep-chk" value="MASK" />😷 송기마스크·구조 장비 비치</label>
+            <label class="prep-item"><input type="checkbox" class="prep-chk" value="COMM" />📞 비상 연락 수단 확인</label>
+            <div class="sub-xs" style="margin-top:4px;">가스 4종이 기준을 통과해도 준비 4항목이 모두 체크돼야 승인됩니다.</div>
+          </div>
+
           <div class="grid-2 meta-row">
             <div class="mini">
               <div class="row-between"><label for="input-measured-at">측정 시각 *</label><button type="button" class="mini-btn" onclick="setMeasuredAtNow()">지금</button></div>
@@ -855,6 +904,14 @@
       </div>
     </div>
 
+    <div id="watch-modal" class="modal-backdrop hidden" role="alertdialog" aria-modal="true" aria-labelledby="watch-title">
+      <div class="alarm-card" id="watch-card">
+        <div class="alarm-head" id="watch-head"><span aria-hidden="true" id="watch-icon">👀</span><span id="watch-title">작업자 상태 확인</span></div>
+        <div id="watch-body" class="alarm-body"></div>
+        <div id="watch-actions" class="alarm-actions"></div>
+      </div>
+    </div>
+
     <div id="action-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="action-title">
       <div class="modal-card" style="max-width:460px;">
         <div class="modal-head" style="background:#DC2626;">
@@ -922,6 +979,7 @@
       return `작업 예정 중단 ${w.pauses.length}건: ${list}`;
     }
     let activeFaultMode = 'NONE';
+    let prepWorkId = null;   // [안전 준비] 현장을 바꾸면 체크를 초기화
 
     const pad2 = (n) => String(n).padStart(2, '0');
     const TODAY = `${BASE_NOW.getFullYear()}-${pad2(BASE_NOW.getMonth() + 1)}-${pad2(BASE_NOW.getDate())}`;
@@ -1072,7 +1130,23 @@
         activeFaultMode = 'NONE';
         return;
       }
-      if (code === 'NORMAL_PASS') {
+      if (code === 'NORMAL_PASS' || code.startsWith('ISSUE_')) setPrepAll(true);
+      if (code === 'ISSUE_PREP') {
+        activeFaultMode = 'NONE';
+        $id('input-o2').value = '20.9';
+        $id('input-co2').value = '0.04';
+        $id('input-co').value = '0';
+        $id('input-h2s').value = '0';
+        ROOT.querySelector('.prep-chk[value="WATCH"]').checked = false;
+        updatePrepCount();
+        setMeasuredAtNow();
+        showToast('문제(가스 정상 · 감시인 미배치) 값이 세팅되었습니다.');
+      } else if (code === 'WATCH_DEMO') {
+        activeFaultMode = 'NONE';
+        $id('demo-situation-select').value = 'SELECT';
+        startWatch(getSelectedWork(), true);
+        return;
+      } else if (code === 'NORMAL_PASS') {
         activeFaultMode = 'NONE';
         $id('input-o2').value = '20.9';
         $id('input-co2').value = '0.04';
@@ -1427,6 +1501,7 @@
     function heroState(w) {
       const info = alarmInfo(w);
       const ev = evaluateWorkStatus(w);
+      if (w.watch && w.watch.stage === 3) return { k: 'sos', short: '🚨 구조 경보', info, ev };
       if (info.stage >= 2) return { k: 'alarm', short: '⚠️ 재측정 필요', info, ev };
       if (ev.status === 'DENIED') return { k: 'deny', short: '⛔ 진입 금지', info, ev };
       if (info.stage === 1) return { k: 'recheck', short: '🔔 재개 전 측정', info, ev };
@@ -1448,17 +1523,26 @@
       const btn = (label) => `<button type="button" class="btn-hero" onclick="focusMeasurementForm()">${label}</button>`;
       const valuesBox = (mm) => `<div class="box"><div>O₂ ${mm.o2}% · CO₂ ${mm.co2}% <span>CO ${mm.co} · H₂S ${mm.h2s} ppm</span></div></div>`;
       let html = '';
-      if (h.k === 'alarm') {
+      if (h.k === 'sos') {
+        html = `<div class="t1">${head} · ${formatDisplayTime(w.watch.sosAt)} 구조 경보</div><div class="t2">🚨 작업자 응답 없음</div>
+          ${NO_ENTRY_SIGN}
+          ${RESCUE_STEPS_HTML}
+          <div class="next">감독관 현황판에 구조 경보가 전달되었습니다.</div>
+          <button type="button" class="btn-hero" onclick="sosAction('${w.work_id}','CALL119','field')">📞 119 신고 (시연: 연결하지 않고 기록만)</button>
+          <button type="button" class="btn-watch" style="color:#7F1D1D;" onclick="sosAction('${w.work_id}','SAFE','field')">✅ 작업자 안전 확인 · 경보 해제</button>`;
+      } else if (h.k === 'alarm') {
         const p = h.info.pause;
-        html = `<div class="t1">${head}</div><div class="t2">⚠️ 재측정 필요<br>측정 전 진입 금지</div>
+        html = `<div class="t1">${head}</div><div class="t2">⚠️ 재측정 필요<br>측정 전 진입 금지</div>${NO_ENTRY_SIGN}
           <div class="box"><div>${esc(p.reason)} · 재개 예정 ${esc(p.end)} <span>재측정 기록 없음</span></div></div>
           <div class="next">${h.info.stage === 3 ? '재측정 구간이 끝나 감독관에게 경보가 전달되었습니다.' : `${formatDisplayTime(h.info.winEnd)}까지 측정이 없으면 감독관에게 경보가 갑니다.`}</div>
           ${supActionNote(w, p)}${btn('지금 재측정하기 ↓')}`;
       } else if (h.k === 'deny') {
         const fails = m.failed_items.map(f => `<div>${esc(GAS_KO[f.item] || f.item)} ${esc(f.value)} <span>기준 ${esc(f.limit)}</span></div>`).join('');
+        const prepOnly = m.failed_items.length && m.failed_items.every(f => f.item === PREP_ITEM);
         html = `<div class="t1">${head} · ${formatDisplayTime(m.measured_at)} 측정 · ${esc(m.measurer)}</div><div class="t2">⛔ 진입 금지</div>
+          ${NO_ENTRY_SIGN}
           <div class="box">${fails}</div>
-          <div class="next">환기 후 다시 측정하세요. 4개 항목이 모두 기준 안이어야 승인됩니다.</div>${btn('다시 측정하기 ↓')}`;
+          <div class="next">${prepOnly ? '가스는 기준을 통과했지만 안전 준비가 끝나지 않았습니다. 빠진 항목을 준비한 뒤 다시 등록하세요.' : '환기 후 다시 측정하세요. 4개 항목이 모두 기준 안이어야 승인됩니다.'}</div>${btn('다시 측정하기 ↓')}`;
       } else if (h.k === 'recheck') {
         const p = h.info.pause;
         html = `<div class="t1">${head}</div><div class="t2">🔔 재개 전 재측정</div>
@@ -1479,8 +1563,10 @@
       } else {
         const until = validUntilOf(m);
         html = `<div class="t1">${head} · ${formatDisplayTime(m.measured_at)} 측정 · ${esc(m.measurer)}</div><div class="t2">✅ 진입 가능</div>
+          ${OK_ENTRY_SIGN}
           ${valuesBox(m)}
-          <div class="next">${formatDisplayTime(until)}까지 유효 · 남은 시간 <span data-until="${until.getTime()}">${fmtLeft(until - getVirtualNow())}</span>${w.recheckApproved ? '<br>재측정 통과 · 아래 [작업 재개]를 누르세요.' : ''}</div>`;
+          <div class="next">${formatDisplayTime(until)}까지 유효 · 남은 시간 <span data-until="${until.getTime()}">${fmtLeft(until - getVirtualNow())}</span>${w.recheckApproved ? '<br>재측정 통과 · 아래 [작업 재개]를 누르세요.' : ''}${m.prep ? '<br>안전 준비 4/4 확인됨' : ''}</div>
+          ${watchLineHtml(w)}`;
       }
       const el = $id('status-hero');
       el.className = `hero h-${h.k}`;
@@ -1494,6 +1580,7 @@
 
     function syncSelectedWorkUI() {
       const w = getSelectedWork();
+      if (w.work_id !== prepWorkId) { prepWorkId = w.work_id; setPrepAll(false); }
       renderAssignedSiteOptions(currentAccountId, w.work_id);
       $id('work-info-summary').textContent = `${w.site_name} · 작업번호 ${w.work_id}`;
       renderHero(w);
@@ -1636,6 +1723,8 @@
       const latest = work.measurements[0];
       const elapsedSec = (getVirtualNow() - new Date(latest.measured_at)) / 1000;
       if (latest.raw_status === 'DENIED') return { status: 'DENIED', latest };
+      // [구조 경보] 경보가 난 뒤에는 그 전 승인으로 다시 들어갈 수 없음 → 재측정 필요
+      if (work.watch && work.watch.sosAt && new Date(latest.measured_at) <= new Date(work.watch.sosAt)) return { status: 'EXPIRED', latest };
       // S2: 중단이 시작됐고 아직 재측정 승인이 없으면, 이전 승인은 효력 정지 → 재측정 필요
       const now = getVirtualNow();
       const paused = sortPauses(work.pauses || []).find(p => !p.rechecked && now >= hhmmDate(p.start));
@@ -1695,6 +1784,14 @@
       }
 
       const evalRes = evaluateGasValues(o2, co2, co, h2s);
+      // [안전 준비] 가스가 통과해도 준비 4항목이 모두 체크돼야 승인
+      const prep = prepChecked();
+      const missing = Object.keys(PREP).filter(k => !prep.includes(k));
+      if (missing.length) {
+        evalRes.failed_items.push({ item: PREP_ITEM, value: missing.map(k => PREP[k]).join(', '), limit: '4항목 모두 준비' });
+        evalRes.status = 'DENIED';
+      }
+      $id('prep-box').classList.toggle('bad', missing.length > 0);
       const nowV = getVirtualNow();
       const measuredDate = (!rawMeasuredAt || rawMeasuredAt === formatDateTimeLocal(nowV)) ? nowV : new Date(rawMeasuredAt);
       const rec = {
@@ -1702,7 +1799,8 @@
         o2, co2, co, h2s, measurer,
         measured_at: measuredDate.toISOString(),
         raw_status: evalRes.status,
-        failed_items: evalRes.failed_items
+        failed_items: evalRes.failed_items,
+        prep: missing.length ? null : prep.slice()
       };
       // D1: 같은 현장·같은 측정 시각(초 단위) 기록이 이미 있으면 409, 저장하지 않음
       const secKey = (d) => `${w.work_id}#${new Date(d).toISOString().slice(0, 19)}`;
@@ -1724,7 +1822,7 @@
       }
       syncSelectedWorkUI();
       setMeasuredAtNow();
-      pushApiLog('CS-001', 'POST', `/works/${w.work_id}/measurements`, 201, { work_id: w.work_id, status: evalRes.status, valid_seconds: validSec });
+      pushApiLog('CS-001', 'POST', `/works/${w.work_id}/measurements`, 201, { work_id: w.work_id, status: evalRes.status, valid_seconds: validSec, prep_checked: prep, prep_missing: missing.map(k => PREP[k]) });
       renderResult(evalRes.status, w, rec);
       renderDashboard();
       if (alarmOpen && alarmOpen.w === w) closeAlarm();
@@ -1801,6 +1899,15 @@
             <span class="q-tag">대기 · 현장 처리 중</span>
           </div>`;
       }));
+      const sosItems = works.filter(isSos).map(w => `<div class="q-item q-sos">
+            <div class="q-main"><div class="q-name">🚨 구조 경보 · ${esc(w.site_name)}</div><div class="q-desc">${formatDisplayTime(w.watch.sosAt)} 감시인 확인 ${w.watch.sosReason === 'REPORTED' ? '"이상 있음" 보고' : '2회 무응답'} · 들어가지 말고 119 신고 → 환기 유지 → 송기마스크 착용자만 구조${w.watch.sosActions.length ? `<br>조치: ${w.watch.sosActions.map(a => `${SOS_LABEL[a.type]} (${esc(a.by)} ${formatDisplayTime(a.at)})`).join(', ')}` : ''}</div></div>
+            <div class="q-acts">
+              <button type="button" class="q-btn" onclick="sosAction('${w.work_id}','CALL119','sup')">📞 119 신고함</button>
+              <button type="button" class="q-btn" onclick="sosAction('${w.work_id}','RESCUE','sup')">🚑 구조대 도착</button>
+              <button type="button" class="q-btn" onclick="sosAction('${w.work_id}','SAFE','sup')">✅ 작업자 안전 확인</button>
+            </div>
+          </div>`);
+      items.unshift(...sosItems);
       $id('action-queue').innerHTML = `<div class="queue-title"><span>지금 조치가 필요한 현장</span><span class="sub-xs">버튼을 누르면 조치가 바로 기록됩니다 (3년 보존)</span></div>` +
         (items.length ? items.join('') : '<div class="q-empty">✅ 지금 조치가 필요한 현장이 없습니다.</div>');
     }
@@ -1809,7 +1916,7 @@
       const counts = { APPROVED: 0, DENIED: 0, NO_RECORD: 0, EXPIRED: 0 };
       evaluated.forEach(item => counts[item.eval.status]++);
       syncAlarmLog();
-      const alarmCount = alarmLog.filter(e => !e.actions.length).length;
+      const alarmCount = alarmLog.filter(e => !e.actions.length).length + works.filter(isSos).length;
       const sum = (st, color) => `<div class="sum-card"><div class="sum-label" style="font-weight:700;color:${color};">${STATUS_LABEL[st].icon} ${STATUS_LABEL[st].text}</div><div class="sum-num">${counts[st]}</div></div>`;
       $id('summary-cards').innerHTML =
         `<div class="sum-card sum-act ${alarmCount ? 'hot' : ''}"><div class="sum-label" style="font-weight:800;color:#B91C1C;">⚠️ 조치 필요</div><div class="sum-num">${alarmCount}</div></div>` +
@@ -1817,7 +1924,7 @@
       renderActionQueue();
 
       const filtered = (currentFilter === 'ALL' ? evaluated : evaluated.filter(i => i.eval.status === currentFilter))
-        .slice().sort((a, b) => ((unactedOf(a.work.work_id).length ? 0 : 1) - (unactedOf(b.work.work_id).length ? 0 : 1)) || (STATUS_ORDER[a.eval.status] - STATUS_ORDER[b.eval.status]));
+        .slice().sort((a, b) => ((isSos(a.work) ? 0 : 1) - (isSos(b.work) ? 0 : 1)) || ((unactedOf(a.work.work_id).length ? 0 : 1) - (unactedOf(b.work.work_id).length ? 0 : 1)) || (STATUS_ORDER[a.eval.status] - STATUS_ORDER[b.eval.status]));
       const mins = Math.floor((Date.now() - lastRefreshAt.getTime()) / 60000);
       $id('last-refresh').textContent = `마지막 갱신 ${formatDisplayTime(lastRefreshAt)} (${mins === 0 ? '방금' : mins + '분 전'}) · 미조치 경보·위험 현장부터 정렬`;
 
@@ -1842,8 +1949,8 @@
           ? `<span class="stage-tag stage-${i.stage}" style="margin:0;">${i.stage === 2 ? '2단계 · 대기(현장 경보)' : STAGE_TEXT[i.stage]}</span>`
           : '<span class="muted">-</span>';
         return `
-          <tr class="${hasUnacted ? 'row-alarm' : ''}">
-            <td>${statusBadge(ev.status)}${ev.paused ? (pauseEnded(ev.paused) ? `<div class="sub-xs" style="color:#B91C1C;font-weight:700;margin-top:4px;">재개 예정 ${esc(ev.paused.end)} 지남 · 재측정 승인 없음</div>` : `<div class="sub-xs" style="color:#B45309;font-weight:700;margin-top:4px;">⏸ 중단 중 (${esc(ev.paused.start)}~${esc(ev.paused.end)}) · 이전 승인 정지</div>`) : ''}${badges}</td>
+          <tr class="${isSos(work) ? 'row-sos' : (hasUnacted ? 'row-alarm' : '')}">
+            <td>${isSos(work) ? '' : statusBadge(ev.status)}${isSos(work) ? `<div><span class="sos-badge" style="margin-top:0;">🚨 구조 경보 · 작업자 응답 없음 ${formatDisplayTime(work.watch.sosAt)}</span></div>` : (work.watch && work.watch.active ? `<div class="sub-xs" style="color:#047857;font-weight:700;margin-top:4px;">👀 감시인 확인 중 · 마지막 ${work.watch.lastOkAt ? formatDisplayTime(work.watch.lastOkAt) : '-'}</div>` : '')}${ev.paused ? (pauseEnded(ev.paused) ? `<div class="sub-xs" style="color:#B91C1C;font-weight:700;margin-top:4px;">재개 예정 ${esc(ev.paused.end)} 지남 · 재측정 승인 없음</div>` : `<div class="sub-xs" style="color:#B45309;font-weight:700;margin-top:4px;">⏸ 중단 중 (${esc(ev.paused.start)}~${esc(ev.paused.end)}) · 이전 승인 정지</div>`) : ''}${badges}</td>
             <td><button type="button" class="btn-link site-name" onclick="openDetail('${work.work_id}')">${esc(work.site_name)}</button><div class="site-id">${work.work_id} · 상세(가스 수치·이력)</div></td>
             <td>${m ? `<strong>${formatDisplayTime(m.measured_at)}</strong> <span class="sub-xs">${esc(m.measurer)}</span>${ev.status === 'APPROVED' ? `<div class="sub-xs" style="color:#047857;font-weight:700;">유효 남음 <span data-until="${validUntilOf(m).getTime()}">${fmtLeft(validUntilOf(m) - getVirtualNow())}</span></div>` : ''}` : '<span class="muted">기록 없음</span>'}</td>
             <td>${fails}</td>
@@ -1876,13 +1983,14 @@
         : '<tr><td colspan="4" class="muted">예정 중단 없음</td></tr>';
       const events = [];
       w.measurements.forEach(m => events.push({ at: m.measured_at, kind: 'measure', who: m.measurer,
-        text: `O₂ ${m.o2}% · CO₂ ${m.co2}% · CO ${m.co}ppm · H₂S ${m.h2s}ppm → ${m.raw_status === 'APPROVED' ? '<strong style="color:#047857;">통과</strong>' : '<strong style="color:#B91C1C;">미달</strong>'}` }));
+        text: `O₂ ${m.o2}% · CO₂ ${m.co2}% · CO ${m.co}ppm · H₂S ${m.h2s}ppm${m.prep ? ' · 안전 준비 4/4' : ''}${(m.failed_items || []).some(f => f.item === PREP_ITEM) ? ' · <strong style="color:#B91C1C;">안전 준비 미완료</strong>' : ''} → ${m.raw_status === 'APPROVED' ? '<strong style="color:#047857;">통과</strong>' : '<strong style="color:#B91C1C;">미달</strong>'}` }));
       entriesOf(w.work_id).forEach(e => {
         events.push({ at: e.raisedAt, kind: 'alarm', who: '시스템', text: `3단계 감독관 경보 · ${esc(e.reason)} 재개 예정 ${esc(e.end)} 이후 측정 없음${e.actions.length ? '' : ' · <strong style="color:#B91C1C;">미조치</strong>'}` });
         e.actions.forEach(a => events.push({ at: a.at, kind: 'action', who: a.by, text: `${ACTION_LABEL[a.type]}${a.memo ? ` · ${esc(a.memo)}` : ''}` }));
       });
+      (w.watch ? w.watch.log : []).forEach(l => events.push({ at: l.at, kind: l.kind, who: l.who, text: esc(l.text) }));
       events.sort((a, b) => new Date(b.at) - new Date(a.at));
-      const KIND = { measure: '<span class="kind-tag kind-measure">측정</span>', alarm: '<span class="kind-tag kind-alarm">경보</span>', action: '<span class="kind-tag kind-action">조치</span>' };
+      const KIND = { measure: '<span class="kind-tag kind-measure">측정</span>', alarm: '<span class="kind-tag kind-alarm">경보</span>', action: '<span class="kind-tag kind-action">조치</span>', watch: '<span class="kind-tag kind-watch">감시 확인</span>', sos: '<span class="kind-tag kind-sos">구조 경보</span>' };
       const hist = events.length
         ? events.map(ev2 => `<tr><td>${formatDisplayFull(ev2.at)}</td><td>${KIND[ev2.kind]}</td><td>${esc(ev2.who)}</td><td>${ev2.text}</td></tr>`).join('')
         : '<tr><td colspan="4" class="muted">기록 없음</td></tr>';
@@ -1974,8 +2082,162 @@
     setMeasuredAtNow();
     setInterval(() => { syncSelectedWorkUIIfLogged(); if (currentView() === 'dashboard' && currentSupervisor) renderDashboard(); checkAlarms(); }, 30000);
   
+    // ====================================================================
+    // [안전 기능 추가 · 목업 전용, API 미연결]
+    //  1) 작업 전 안전 준비 4항목을 승인 조건에 추가
+    //  2) 진입 금지·진입 가능을 그림 + 여러 언어로 표시 (외국인 작업자)
+    //  3) 감시인 생존 확인 → 무응답 2회 → 감독관 구조 경보 + 구조 절차 (들어가지 않기)
+    // ====================================================================
+    const PREP = { VENT: '환기 실시', WATCH: '감시인 배치', MASK: '송기마스크·구조 장비', COMM: '비상 연락 수단' };
+    const PREP_ITEM = '안전 준비';
+    function prepChecked() { return [...ROOT.querySelectorAll('.prep-chk')].filter(c => c.checked).map(c => c.value); }
+    function updatePrepCount() {
+      const n = prepChecked().length;
+      const el = $id('prep-count');
+      el.textContent = `${n}/4`;
+      el.classList.toggle('done', n === 4);
+      if (n === 4) $id('prep-box').classList.remove('bad');
+    }
+    function setPrepAll(on) { ROOT.querySelectorAll('.prep-chk').forEach(c => { c.checked = on; }); updatePrepCount(); }
+    ROOT.querySelectorAll('.prep-chk').forEach(c => c.addEventListener('change', updatePrepCount));
+
+    // ※ 번역 문구는 원어민 확인 필요 (영어 · 베트남어 · 중국어 · 네팔어 · 크메르어 · 우즈베크어)
+    const NO_ENTRY_SIGN = `<div class="entry-sign no" role="img" aria-label="진입 금지 (여러 언어)"><div class="es-icon" aria-hidden="true">🚷</div>
+      <div class="es-langs"><div class="es-main">진입 금지 · NO ENTRY</div><span lang="vi">CẤM VÀO</span> · <span lang="zh">禁止进入</span> · <span lang="ne">प्रवेश निषेध</span> · <span lang="km">ហាមចូល</span> · <span lang="uz">KIRISH TAQIQLANGAN</span></div></div>`;
+    const OK_ENTRY_SIGN = `<div class="entry-sign ok" role="img" aria-label="진입 가능 (여러 언어)"><div class="es-icon" aria-hidden="true">✅</div>
+      <div class="es-langs"><div class="es-main">진입 가능 · OK TO ENTER</div><span lang="vi">ĐƯỢC PHÉP VÀO</span> · <span lang="zh">允许进入</span> · <span lang="ne">प्रवेश अनुमति</span> · <span lang="km">អនុញ្ញាតឱ្យចូល</span> · <span lang="uz">KIRISH MUMKIN</span></div></div>`;
+    const RESCUE_STEPS_HTML = `<ol class="rescue-steps">
+      <li><b>1</b><span>절대 맨홀 안으로 들어가지 마세요 (2차 재해 방지)</span></li>
+      <li><b>2</b><span>즉시 119에 신고하고 감독관에게 알리세요</span></li>
+      <li><b>3</b><span>송풍기로 환기를 계속하고, 신호줄로 작업자를 불러 보세요</span></li>
+      <li><b>4</b><span>구조는 송기마스크를 착용한 사람만 합니다</span></li></ol>`;
+
+    // 감시인 생존 확인: 실제 운영 간격(가정) 10분·응답 60초 / 빠른 시연 첫 확인 5초·응답 15초
+    const WATCH_REAL = { first: 600, every: 600, respond: 60 };
+    const WATCH_FAST = { first: 5, every: 30, respond: 15 };
+    const SOS_LABEL = { CALL119: '📞 119 신고', RESCUE: '🚑 구조대 도착', SAFE: '✅ 작업자 안전 확인·해제' };
+    const isSos = (w) => !!(w.watch && w.watch.stage === 3);
+    let watchShownFor = null;
+    function watchLog(w, kind, who, text) { w.watch.log.push({ at: getVirtualNow().toISOString(), kind, who, text }); }
+    function startWatch(w, fast) {
+      if (!w || evaluateWorkStatus(w).status !== 'APPROVED') {
+        showToast('진입 가능(✅) 상태인 현장에서 작업을 시작하세요. 예: 정다중(jung01) 계정의 현장 E');
+        return;
+      }
+      const cfg = fast ? WATCH_FAST : WATCH_REAL;
+      const keepLog = w.watch ? w.watch.log : [];
+      w.watch = { active: true, cfg, fast, stage: 0, nextAt: getVirtualNow().getTime() + cfg.first * 1000, deadline: null, lastOkAt: null, sosAt: null, sosReason: null, sosActions: [], log: keepLog };
+      watchLog(w, 'watch', '시스템', `작업 시작 · 감시인 생존 확인 켜짐 (${fast ? '빠른 시연: 응답 15초' : '10분마다 · 응답 60초 (가정)'})`);
+      pushApiLog('CS-005', 'POST', `/works/${w.work_id}/watch (확장·목업)`, 201, { work_id: w.work_id, every_sec: cfg.every, respond_sec: cfg.respond });
+      syncSelectedWorkUIIfLogged();
+      showToast(fast ? `${w.short_name} 작업 시작 · 5초 뒤 감시인 확인 팝업이 뜹니다 (응답하지 않으면 구조 경보)` : `${w.short_name} 작업 시작 · 10분마다 감시인 확인`);
+    }
+    function watchLineHtml(w) {
+      if (!w.watch || !w.watch.active) {
+        return `<button type="button" class="btn-watch" onclick="startWatch('${w.work_id}')">▶ 작업 시작 · 감시인 생존 확인 켜기</button>`;
+      }
+      const left = Math.max(0, Math.ceil((w.watch.nextAt - getVirtualNow().getTime()) / 1000));
+      return `<div class="watch-line">👀 감시인 생존 확인 중 · 다음 확인 ${w.watch.stage ? '<strong>지금 (응답 대기)</strong>' : `${fmtLeft(left * 1000)} 후`}${w.watch.lastOkAt ? ` · 마지막 "이상 없음" ${formatDisplayTime(w.watch.lastOkAt)}` : ''}</div>`;
+    }
+    function showWatchModal(w) {
+      const st = w.watch.stage;
+      const left = Math.max(0, Math.ceil((w.watch.deadline - getVirtualNow().getTime()) / 1000));
+      const head = $id('watch-head');
+      const card = $id('watch-card');
+      if (st === 3) {
+        head.style.background = '#7F1D1D'; card.style.borderColor = '#7F1D1D';
+        $id('watch-icon').textContent = '🚨';
+        $id('watch-title').textContent = '구조 경보 · 작업자 응답 없음';
+        $id('watch-body').innerHTML = `<strong>${esc(w.site_name)}</strong><br>${w.watch.sosReason === 'REPORTED' ? '감시인이 "이상 있음"을 보고했습니다.' : '감시인 확인에 2회 응답이 없었습니다.'} 감독관 현황판에 구조 경보가 전달되었습니다.${RESCUE_STEPS_HTML}`;
+        $id('watch-actions').innerHTML = `<button type="button" class="btn-alarm" onclick="sosAction('${w.work_id}','CALL119','field')">📞 119 신고</button><button type="button" class="btn-alarm-close" onclick="hideWatchModal()">구조 절차 보기 닫기</button>`;
+      } else {
+        const second = st === 2;
+        head.style.background = second ? '#B91C1C' : '#B45309'; card.style.borderColor = second ? '#B91C1C' : '#B45309';
+        $id('watch-icon').textContent = second ? '⚠️' : '👀';
+        $id('watch-title').textContent = second ? '응답이 없습니다 · 다시 확인하세요' : '작업자 상태 확인 (감시인)';
+        $id('watch-body').innerHTML = `<strong>${esc(w.site_name)}</strong> 맨홀 안 작업자의 상태를 확인하세요.<br>말을 걸거나 신호줄을 당겨 응답을 확인한 뒤 눌러 주세요.
+          <div class="watch-count" data-watch-count="${w.work_id}">${fmtLeft(left * 1000)}</div>
+          <div class="sub-xs" style="text-align:center;">${second ? '이번에도 응답이 없으면 감독관에게 구조 경보가 갑니다.' : '시간 안에 응답이 없으면 한 번 더 확인합니다.'}</div>`;
+        $id('watch-actions').innerHTML = `<button type="button" class="btn-alarm" style="background:#047857;" onclick="watchRespond('${w.work_id}','OK')">✅ 이상 없음</button><button type="button" class="btn-alarm" onclick="watchRespond('${w.work_id}','BAD')">🚨 이상 있음</button>`;
+      }
+      watchShownFor = w.work_id;
+      $id('watch-modal').classList.remove('hidden');
+    }
+    function hideWatchModal() { $id('watch-modal').classList.add('hidden'); watchShownFor = null; }
+    function raiseSos(w, reason) {
+      w.watch.stage = 3; w.watch.sosAt = getVirtualNow().toISOString(); w.watch.sosReason = reason; w.watch.deadline = null;
+      watchLog(w, 'sos', reason === 'REPORTED' ? '감시인' : '시스템', reason === 'REPORTED' ? '감시인 "이상 있음" 보고 → 구조 경보 발령 · 감독관 전달' : '2회 무응답 → 구조 경보 발령 · 감독관 전달');
+      pushApiLog('CS-005', 'POST', `/works/${w.work_id}/emergency (확장·목업)`, 201, { work_id: w.work_id, reason, at: w.watch.sosAt });
+      if (navigator.vibrate) navigator.vibrate([400, 150, 400, 150, 400]);
+      refreshAllViews();
+      if (currentView() === 'register' && currentAccountId) showWatchModal(w);
+      showToast(`🚨 ${w.short_name} 구조 경보 · 감독관 현황판에 전달됨`);
+    }
+    function watchRespond(workId, type) {
+      const w = works.find(x => x.work_id === workId);
+      if (!w || !w.watch) return;
+      hideWatchModal();
+      if (type === 'BAD') { watchLog(w, 'watch', '감시인', '"이상 있음" 응답'); raiseSos(w, 'REPORTED'); return; }
+      w.watch.stage = 0; w.watch.deadline = null;
+      w.watch.lastOkAt = getVirtualNow().toISOString();
+      w.watch.nextAt = getVirtualNow().getTime() + w.watch.cfg.every * 1000;
+      watchLog(w, 'watch', '감시인', '"이상 없음" 응답');
+      refreshAllViews();
+      showToast(`이상 없음 기록 · 다음 확인 ${formatDisplayTime(new Date(w.watch.nextAt))}`);
+    }
+    function sosAction(workId, type, by) {
+      const w = works.find(x => x.work_id === workId);
+      if (!w || !w.watch) return;
+      const who = by === 'sup' ? `${(SUPERVISORS[currentSupervisor] || { name: '감독관' }).name} 감독관` : '현장(감시인)';
+      const act = { type, by: who, at: getVirtualNow().toISOString() };
+      w.watch.sosActions.push(act);
+      watchLog(w, 'sos', who, SOS_LABEL[type]);
+      pushApiLog('CS-005', 'POST', `/works/${w.work_id}/emergency-actions (확장·목업)`, 201, { action: type, by: who, at: act.at });
+      if (type === 'SAFE') {
+        w.watch.active = false; w.watch.stage = 0;
+        watchLog(w, 'watch', who, '구조 경보 해제 · 감시인 확인 종료 · 경보 전 승인은 무효 (재측정 후 작업)');
+        hideWatchModal();
+        showToast(`${w.short_name} 구조 경보 해제 · 기록됨`);
+      } else {
+        showToast(type === 'CALL119' ? '119 신고 기록됨 (시연이라 실제 전화는 연결하지 않음)' : `${SOS_LABEL[type]} 기록됨`);
+      }
+      refreshAllViews();
+      if (!$id('detail-modal').classList.contains('hidden')) openDetail(w.work_id);
+    }
+    setInterval(() => {
+      const now = getVirtualNow().getTime();
+      works.forEach(w => {
+        const wt = w.watch;
+        if (!wt || !wt.active || wt.stage === 3) return;
+        if (wt.stage === 0 && evaluateWorkStatus(w).status !== 'APPROVED') {   // 중단·만료 등으로 작업이 멈추면 확인도 멈춤
+          wt.active = false; watchLog(w, 'watch', '시스템', '작업 중단·승인 만료로 감시인 확인 종료'); refreshAllViews(); return;
+        }
+        if (wt.stage === 0 && now >= wt.nextAt) {
+          wt.stage = 1; wt.deadline = now + wt.cfg.respond * 1000;
+          watchLog(w, 'watch', '시스템', '감시인 확인 요청');
+          if (currentView() === 'register' && currentAccountId) showWatchModal(w);
+          refreshAllViews();
+        } else if (wt.stage === 1 && now >= wt.deadline) {
+          wt.stage = 2; wt.deadline = now + wt.cfg.respond * 1000;
+          watchLog(w, 'watch', '시스템', '1차 무응답 · 다시 확인 요청');
+          if (navigator.vibrate) navigator.vibrate([300, 100, 300]);
+          if (currentView() === 'register' && currentAccountId) showWatchModal(w);
+          refreshAllViews();
+        } else if (wt.stage === 2 && now >= wt.deadline) {
+          watchLog(w, 'watch', '시스템', '2차 무응답');
+          raiseSos(w, 'NO_RESPONSE');
+        }
+        const cEl = ROOT.querySelector(`[data-watch-count="${w.work_id}"]`);
+        if (cEl && wt.deadline) cEl.textContent = fmtLeft(wt.deadline - now);
+        if (wt.stage === 0 && currentAccountId && getSelectedWork() === w) {
+          const line = ROOT.querySelector('#status-hero .watch-line');
+          if (line) line.outerHTML = watchLineHtml(w);
+        }
+      });
+    }, 1000);
+
     // HTML의 onclick 등에서 부르는 함수들을 전역에 연결
-    Object.assign(window, { retrySubmit, quickAction, setValidMode, openActionModal, closeActionModal, recordAction, addPause, closeAlarm, closeApiLog, closeDetail, closePauseModal, deletePause, focusMeasurementForm, loginSupervisor, loginUser, logoutSupervisor, logoutUser, onSituationChange, openDetail, openPauseModal, refreshDashboard, resumeWork, selectAssignedSite, setMeasuredAtNow, shiftTime, switchTab, syncSelectedWorkUI });
+    Object.assign(window, { watchRespond, sosAction, hideWatchModal, startWatch: (id, fast) => startWatch(works.find(x => x.work_id === id), !!fast), retrySubmit, quickAction, setValidMode, openActionModal, closeActionModal, recordAction, addPause, closeAlarm, closeApiLog, closeDetail, closePauseModal, deletePause, focusMeasurementForm, loginSupervisor, loginUser, logoutSupervisor, logoutUser, onSituationChange, openDetail, openPauseModal, refreshDashboard, resumeWork, selectAssignedSite, setMeasuredAtNow, shiftTime, switchTab, syncSelectedWorkUI });
   })();
 </script>
 </body>
