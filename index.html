@@ -431,6 +431,18 @@
     .mh-root .dash-title { font-size: 18px; font-weight: 800; color: #0F172A; }
     .mh-root .dash-sub { font-size: 12px; color: #64748B; margin-top: 2px; }
     .mh-root .dash-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    /* 감독관 작업 등록 폼 */
+    .mh-root .chip.chip-add { background: #2C2B28; color: #FFFFFF; border-color: #2C2B28; }
+    .mh-root .wr-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+    .mh-root .wr-assignees { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; }
+    .mh-root .wr-assignees label { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 10px; font-size: 13px; cursor: pointer; background: #FFFFFF; }
+    .mh-root .wr-assignees label:has(input:checked) { border-color: #2C2B28; background: #F6EFD9; font-weight: 700; }
+    .mh-root .wr-assignees input { width: auto; margin: 0; }
+    .mh-root .wr-preview { font-family: ui-monospace, Consolas, monospace; font-size: 13px; font-weight: 700; color: #2C2B28; }
+    .mh-root .wr-ok { font-size: 13px; font-weight: 700; color: #047857; }
+    .mh-root .wr-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+    .mh-root .wr-foot .sub-xs { flex: 1 1 220px; }
+    .mh-root .wr-foot button { flex: 0 0 auto; white-space: nowrap; padding-left: 22px; padding-right: 22px; }
     .mh-root #app-shell.wide .sum-card { padding: 14px 10px; border-radius: 12px; text-align: left; padding-left: 16px; }
     .mh-root .sum-label { font-size: 10px; }
     .mh-root #app-shell.wide .sum-card .sum-label { font-size: 13px; }
@@ -868,9 +880,26 @@
             <div id="sup-name" class="dash-sub" style="font-weight:700;color:#334155;"></div>
           </div>
           <div class="dash-actions">
+            <button type="button" id="btn-open-workreg" onclick="toggleWorkReg()" class="chip chip-add" aria-expanded="false" aria-controls="work-reg-card">+ 작업 등록</button>
             <button type="button" onclick="refreshDashboard()" class="chip">새로고침</button>
             <button type="button" onclick="logoutSupervisor()" class="chip">로그아웃</button>
           </div>
+        </div>
+
+        <div id="work-reg-card" class="card stack hidden">
+          <div class="row-between"><div class="dash-title" style="font-size:15px;">작업 등록 · 담당자 배정</div><span id="wr-preview" class="wr-preview"></span></div>
+          <form id="work-reg-form" class="stack" onsubmit="event.preventDefault(); registerWork();" oninput="updateWorkRegPreview()">
+            <div class="wr-grid">
+              <div><label class="label-xs" for="wr-date">작업일</label><input id="wr-date" type="date" /></div>
+              <div><label class="label-xs" for="wr-code">현장 코드 (영문·숫자)</label><input id="wr-code" type="text" maxlength="10" placeholder="예: E" autocomplete="off" /></div>
+              <div><label class="label-xs" for="wr-name">현장명</label><input id="wr-name" type="text" maxlength="50" placeholder="예: 현장 E (서초동 맨홀 #21)" autocomplete="off" /></div>
+            </div>
+            <div><span class="label-xs">담당 작업책임자 (1명 이상)</span><div id="wr-assignees" class="wr-assignees"></div></div>
+            <p id="wr-error" class="form-error hidden" role="alert"></p>
+            <p id="wr-ok" class="wr-ok hidden" role="status"></p>
+            <div class="wr-foot"><span class="sub-xs">등록하면 담당자가 로그인할 때 이 작업이 보입니다. 같은 작업번호는 다시 등록되지 않습니다.</span>
+              <button type="submit" id="wr-submit" class="btn-primary">작업 등록</button></div>
+          </form>
         </div>
 
         <div class="grid-5" id="summary-cards"></div>
@@ -1007,6 +1036,12 @@
     const ROOT = ROOTS[ROOTS.length - 1];
     const $id = (id) => ROOT.querySelector('#' + id);
 
+    // ===== 실제 API 연결 (비워 두면 목업 모드) =====
+    // API Gateway 호출 URL을 넣으면 측정 등록(CS-001)과 현황 조회(CS-002)가 실제 서버로 갑니다. 끝에 / 없이.
+    // 예: 'https://abcd1234.execute-api.ap-northeast-2.amazonaws.com'  (키·비밀번호는 절대 넣지 않습니다)
+    const API_BASE = 'https://3wizgxeddh.execute-api.ap-northeast-2.amazonaws.com';   // 공식 API (성우 AWS)
+    const API_ON = !!API_BASE;
+
     let validSec = 2 * 3600;   // 승인 유효시간 (기본 2시간, 시연 모드 30초)
     const validText = () => validSec < 60 ? `${validSec}초` : `${validSec / 3600}시간`;
     const pad2s = (n) => String(n).padStart(2, '0');
@@ -1071,9 +1106,8 @@
     };
     let currentSupervisor = null;
     function accountLabel(id) {
-      const a = ACCOUNTS[id];
-      const names = a.workIds.map(wid => (works.find(w => w.work_id === wid) || {}).short_name || wid);
-      return `${names.join(' · ')} (${a.workIds.length}곳)`;
+      const list = getAssignedWorks(id);
+      return `${list.map(w => w.short_name || w.work_id).join(' · ')} (${list.length}곳)`;
     }
 
     // 지금 시각 기준 상대 시각(HH:MM) — 언제 시연해도 경보 상황이 재현되도록
@@ -1244,6 +1278,7 @@
     }
 
     function getAssignedWorks(accountId) {
+      if (API_ON) return works.filter(w => (w.assignees || []).includes(accountId));   // 실제 모드: 서버 works.assignees 기준
       const acct = ACCOUNTS[accountId];
       return acct ? works.filter(w => acct.workIds.includes(w.work_id)) : works;
     }
@@ -1287,7 +1322,7 @@
       statusEl.style.color = '#B91C1C';
       showToast(msg);
     }
-    function loginUser() {
+    async function loginUser() {
       const rawId = $id('input-login-id').value;
       const pw = $id('input-login-pw').value.trim();
       const id = rawId.trim().toLowerCase();
@@ -1298,16 +1333,23 @@
       const acct = ACCOUNTS[id];
       if (!acct) return loginFail(statusEl, `등록되지 않은 아이디입니다 (${id}).`);
       if (acct.pw !== pw) return loginFail(statusEl, '비밀번호가 틀렸습니다. 대문자·특수문자(!)를 확인하세요.');
+      if (API_ON) {   // 배정은 서버가 기준: 로그인한 사람의 오늘 작업만 받아 옴
+        statusEl.style.color = '#334155';
+        statusEl.textContent = '서버에서 배정된 작업을 불러오는 중…';
+        if (!(await loadFromApi(true, id))) return loginFail(statusEl, '서버에서 배정 작업을 불러오지 못했습니다. 통신 상태를 확인하고 다시 로그인하세요.');
+        if (!getAssignedWorks(id).length) return loginFail(statusEl, `오늘(${TODAY}) ${acct.name}님에게 배정된 작업이 없습니다. 감독관에게 작업 등록을 요청하세요.`);
+      }
       statusEl.style.color = '#334155';
       currentAccountId = id;
       $id('input-login-pw').value = '';
       $id('input-measurer').value = acct.name;
       statusEl.textContent = `로그인됨: ${acct.name} (${id}) · ${accountLabel(id)}`;
-      $id('user-bar-text').textContent = `👷 ${acct.name} (${id}) · 배정 현장 ${acct.workIds.length}곳`;
+      const assignedCount = getAssignedWorks(id).length;
+      $id('user-bar-text').textContent = `👷 ${acct.name} (${id}) · 배정 현장 ${assignedCount}곳`;
       setWorkAreaVisible(true);
       renderAssignedSiteOptions(id);
       syncSelectedWorkUI();
-      showToast(`${acct.name}님 로그인 · 배정 현장 ${acct.workIds.length}곳`);
+      showToast(`${acct.name}님 로그인 · 배정 현장 ${assignedCount}곳`);
       checkAlarms();
     }
     function logoutUser() {
@@ -1346,6 +1388,7 @@
       $id('sup-login-id').value = '';
       $id('sup-login-card').classList.remove('hidden');
       $id('dash-content').classList.add('hidden');
+      toggleWorkReg(false);
       closeAlarm(true);
       showToast('감독관 로그아웃');
     }
@@ -1550,6 +1593,11 @@
 
     // ===== 상태 카드 (화면 맨 위: "지금 들어가도 되나") =====
     const GAS_KO = { 'O₂': '산소 O₂', 'CO₂': '이산화탄소 CO₂', 'CO': '일산화탄소 CO', 'H₂S': '황화수소 H₂S' };
+    // 서버(Lambda)는 항목을 o2·co2·co·h2s, 값을 숫자로 보냄 → 화면 표기로 바꿈
+    const GAS_SERVER = { o2: ['O₂', '%'], co2: ['CO₂', '%'], co: ['CO', ' ppm'], h2s: ['H₂S', ' ppm'] };
+    const normFail = (f) => GAS_SERVER[f.item]
+      ? { item: GAS_SERVER[f.item][0], value: typeof f.value === 'number' ? `${f.value}${GAS_SERVER[f.item][1]}` : String(f.value), limit: f.limit }
+      : f;
     function heroState(w) {
       const info = alarmInfo(w);
       const ev = evaluateWorkStatus(w);
@@ -1852,8 +1900,11 @@
         measured_at: measuredDate.toISOString(),
         raw_status: evalRes.status,
         failed_items: evalRes.failed_items,
-        prep: missing.length ? null : prep.slice()
+        prep: missing.length ? null : prep.slice(),
+        prep_checked: prep.slice()
       };
+      if (API_ON) { submitToApi(w, rec, measuredDate); return; }   // 실제 서버가 판정·저장
+      // ---- 목업 모드: 브라우저에서 판정·저장 ----
       // D1: 같은 현장·같은 측정 시각(초 단위) 기록이 이미 있으면 409, 저장하지 않음
       const secKey = (d) => `${w.work_id}#${new Date(d).toISOString().slice(0, 19)}`;
       if (w.measurements.some(m => secKey(m.measured_at) === secKey(rec.measured_at))) {
@@ -1861,10 +1912,15 @@
         renderResult('DUPLICATE', w, rec);
         return;
       }
+      applyRecord(w, rec, measuredDate, { work_id: w.work_id, status: evalRes.status, valid_seconds: validSec, prep_checked: prep, prep_missing: missing.map(k => PREP[k]) });
+    });
+
+    // 판정된 측정 기록을 화면 상태에 반영 (목업·실제 공통)
+    function applyRecord(w, rec, measuredDate, logBody, logStatus = 201) {
       w.measurements.push(rec);
       // 과거 시각으로 등록해도 '마지막 측정'이 꼬이지 않도록 측정 시각 최신순 정렬
       w.measurements.sort((a, b) => new Date(b.measured_at) - new Date(a.measured_at));
-      if (evalRes.status === 'APPROVED') {
+      if (rec.raw_status === 'APPROVED') {
         // 측정 시각이 인정 시작 이후인 중단만 재측정 완료 (미래 중단은 그 구간이 오기 전까지 대기)
         const target = sortPauses(w.pauses).find(p => !p.rechecked && measuredDate >= recogStartOf(p.start, p.end));
         if (target) target.rechecked = true;
@@ -1874,11 +1930,111 @@
       }
       syncSelectedWorkUI();
       setMeasuredAtNow();
-      pushApiLog('CS-001', 'POST', `/works/${w.work_id}/measurements`, 201, { work_id: w.work_id, status: evalRes.status, valid_seconds: validSec, prep_checked: prep, prep_missing: missing.map(k => PREP[k]) });
-      renderResult(evalRes.status, w, rec);
+      if (logBody) pushApiLog('CS-001', 'POST', `/works/${w.work_id}/measurements`, logStatus, logBody);
+      renderResult(rec.raw_status, w, rec);
       renderDashboard();
       if (alarmOpen && alarmOpen.w === w) closeAlarm();
-    });
+    }
+
+    // ===== CS-001 실제 호출 =====
+    let submitting = false;
+    async function submitToApi(w, rec, measuredDate) {
+      if (submitting) return;                       // 두 번 눌러도 한 번만 전송
+      submitting = true;
+      const btn = ROOT.querySelector('button[form="measurement-form"]');
+      if (btn) { btn.disabled = true; btn.textContent = '서버에 등록 중…'; }
+      const path = `/works/${encodeURIComponent(w.work_id)}/measurements`;
+      const payload = { o2: rec.o2, co2: rec.co2, co: rec.co, h2s: rec.h2s, measured_at: rec.measured_at, measurer: rec.measurer, account_id: currentAccountId, prep: rec.prep_checked || [] };
+      try {
+        let res;
+        try {
+          res = await fetch(API_BASE + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+        } catch (err) {
+          pushApiLog('CS-001', 'POST', path, 0, { error: 'NETWORK', detail: String(err) });
+          renderResult('NETWORK', w, null);
+          return;
+        }
+        let body = {};
+        try { body = await res.json(); } catch (_) { body = {}; }
+        if (res.status === 201 || res.status === 200) {
+          const already = w.measurements.some(m => new Date(m.measured_at).getTime() === new Date(body.measured_at || rec.measured_at).getTime());
+          if (res.status === 200 && already) {          // 같은 값 재전송: 서버도 새로 저장하지 않음
+            pushApiLog('CS-001', 'POST', path, 200, body);
+            showToast('이미 같은 값으로 등록된 측정입니다 (200 · 중복 저장 안 함)');
+            renderHero(w); flashHero();
+            return;
+          }
+          rec.raw_status = body.status || rec.raw_status;           // 서버 판정이 기준
+          const localPrepFail = rec.failed_items.find(f => f.item === PREP_ITEM);
+          rec.failed_items = Array.isArray(body.failed_items) ? body.failed_items.map(normFail) : rec.failed_items;
+          // [안전 준비] 서버가 준비 항목을 모르는 구버전이어도 준비 미완료면 승인하지 않음
+          if (localPrepFail && !rec.failed_items.some(f => f.item === PREP_ITEM)) { rec.failed_items.push(localPrepFail); rec.raw_status = 'DENIED'; }
+          if (body.measured_at) rec.measured_at = new Date(body.measured_at).toISOString();
+          rec.measurement_id = body.measurement_id || rec.measurement_id;
+          applyRecord(w, rec, measuredDate, body, res.status);
+        } else if (res.status === 400) {
+          pushApiLog('CS-001', 'POST', path, 400, body);
+          renderResult('INVALID_INPUT', w, null, body.details || ['서버가 입력을 거부했습니다']);
+        } else if (res.status === 404) {
+          pushApiLog('CS-001', 'POST', path, 404, body);
+          renderResult('NOT_FOUND', w, null);
+        } else if (res.status === 403) {
+          pushApiLog('CS-001', 'POST', path, 403, body);
+          renderResult('NOT_ASSIGNED', w, null);
+        } else if (res.status === 409) {
+          pushApiLog('CS-001', 'POST', path, 409, body);
+          renderResult('DUPLICATE', w, rec);
+        } else if (res.status === 429) {
+          pushApiLog('CS-001', 'POST', path, 429, body);
+          renderResult('ERROR_429', w, null);
+        } else {
+          pushApiLog('CS-001', 'POST', path, res.status, body);
+          renderResult('ERROR_500', w, null);
+        }
+      } finally {
+        submitting = false;
+        if (btn) { btn.disabled = false; btn.textContent = '측정값 등록 · 판정 받기'; }
+      }
+    }
+
+    // ===== CS-002 실제 호출: 서버의 현장·최신 측정을 화면에 합침 =====
+    async function loadFromApi(silent = false, assignee = null) {
+      if (!API_ON) return false;
+      const path = `/works?date=${TODAY}` + (assignee ? `&assignee=${encodeURIComponent(assignee)}` : '');
+      try {
+        const res = await fetch(API_BASE + path);
+        const body = await res.json().catch(() => ({}));
+        pushApiLog('CS-002', 'GET', path, res.status, { count: body.count, date: body.date, error: body.error });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        (body.works || []).forEach(sw => {
+          let w = works.find(x => x.work_id === sw.work_id);
+          if (!w) {
+            w = { work_id: sw.work_id, short_name: String(sw.site_name || sw.work_id).split(' (')[0], site_name: sw.site_name || sw.work_id, pauses: [], recheckApproved: false, measurements: [] };
+            works.push(w);
+          }
+          w.assignees = Array.isArray(sw.assignees) ? sw.assignees : [];   // 서버 배정 정보
+          const m = sw.latest;
+          if (!m) return;
+          const t = new Date(m.measured_at).getTime();
+          if (w.measurements.some(x => new Date(x.measured_at).getTime() === t)) return;
+          w.measurements.push({
+            measurement_id: `${w.work_id}#${m.measured_at}`,
+            o2: Number(m.o2), co2: Number(m.co2), co: Number(m.co), h2s: Number(m.h2s),
+            measurer: m.measurer, measured_at: new Date(m.measured_at).toISOString(),
+            raw_status: m.status, failed_items: (m.failed_items || []).map(normFail),
+            prep: Array.isArray(m.prep) && m.prep.length === 4 ? m.prep : null
+          });
+          w.measurements.sort((a, b) => new Date(b.measured_at) - new Date(a.measured_at));
+        });
+        refreshAllViews();
+        if (!silent) showToast(`서버에서 현장 ${body.count ?? 0}곳을 불러왔습니다`);
+        return true;
+      } catch (err) {
+        if (!silent) showToast('서버 조회 실패 · 화면의 마지막 상태를 표시합니다');
+        console.warn('CS-002 실패', err);
+        return false;
+      }
+    }
 
     let lastApproved = null;   // (v11: 승인/금지 결과는 맨 위 상태 카드가 표시)
     function renderResult(type, w, rec, errors) {
@@ -1900,6 +2056,10 @@
         box.innerHTML = type === 'NETWORK'
           ? `<div class="result-box res-denied"><strong style="font-size:14px;">① 서버에 연결되지 않았습니다 · 전송 안 됨</strong><p style="margin-top:4px;">측정값이 서버에 도착하지 않아 판정·저장되지 않았습니다. 승인이 없으니 진입하지 마세요.</p><p style="margin-top:4px;">자동으로 다시 보내지 않습니다. 입력값은 화면에 남아 있으니 통신이 되는 곳에서 <strong>[다시 전송]</strong>을 눌러 주세요. 계속 연결되지 않으면 종이 측정 기록지에 적고 감독관에게 전화로 보고하세요.</p>${retryBtn}</div>`
           : `<div class="result-box res-denied"><strong style="font-size:14px;">② 서버 저장 실패 (500) · 기록 안 됨</strong><p style="margin-top:4px;">서버에는 도착했지만 기록을 저장하지 못해 판정하지 않았습니다. 승인이 없으니 진입하지 마세요.</p><p style="margin-top:4px;">자동으로 다시 보내지 않습니다. 잠시 후 <strong>[다시 전송]</strong>을 한 번만 눌러 주세요. 같은 측정 시각으로 다시 보내도 중복 저장되지 않습니다.</p>${retryBtn}</div>`;
+      } else if (type === 'NOT_FOUND') {
+        box.innerHTML = `<div class="result-box res-denied"><strong style="font-size:14px;">서버에 이 작업이 없습니다 (404) · 저장 안 됨</strong><p style="margin-top:4px;">${esc(w.site_name)} (${esc(w.work_id)})이 오늘 작업 목록에 없습니다. 승인이 없으니 진입하지 마세요. 감독관이 오늘 작업을 먼저 등록해야 합니다(POST /works).</p></div>`;
+      } else if (type === 'NOT_ASSIGNED') {
+        box.innerHTML = `<div class="result-box res-denied"><strong style="font-size:14px;">배정되지 않은 작업입니다 (403) · 저장 안 됨</strong><p style="margin-top:4px;">${esc(w.site_name)} (${esc(w.work_id)})은 현재 로그인한 계정의 담당 작업이 아닙니다. 승인이 없으니 진입하지 마세요. 담당 변경은 감독관에게 요청하세요.</p></div>`;
       } else if (type === 'DUPLICATE') {
         box.innerHTML = `<div class="result-box res-warn"><strong style="font-size:14px;">이미 등록된 측정입니다 (409) · 중복 저장하지 않음</strong><p style="margin-top:4px;">${esc(w.site_name)} · ${formatDisplayTime(rec.measured_at)} 측정 기록이 이미 있습니다. 판정은 처음 등록된 기록을 따릅니다. 새로 측정했다면 측정 시각을 확인한 뒤 다시 등록하세요.</p></div>`;
       }
@@ -1963,6 +2123,101 @@
       $id('action-queue').innerHTML = `<div class="queue-title"><span>지금 조치가 필요한 현장</span><span class="sub-xs">버튼을 누르면 조치가 바로 기록됩니다 (3년 보존)</span></div>` +
         (items.length ? items.join('') : '<div class="q-empty">✅ 지금 조치가 필요한 현장이 없습니다.</div>');
     }
+    // ===== CS-003 작업 등록 (감독관) =====
+    const WORK_CODE_RE = /^[A-Z0-9]{1,10}$/;
+    function dateKeyPlus(days) {
+      const d = new Date(BASE_NOW.getFullYear(), BASE_NOW.getMonth(), BASE_NOW.getDate() + days);
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    }
+    function toggleWorkReg(force) {
+      const card = $id('work-reg-card');
+      const open = typeof force === 'boolean' ? force : card.classList.contains('hidden');
+      card.classList.toggle('hidden', !open);
+      $id('btn-open-workreg').setAttribute('aria-expanded', String(open));
+      $id('btn-open-workreg').textContent = open ? '× 등록 닫기' : '+ 작업 등록';
+      if (!open) return;
+      const dateEl = $id('wr-date');
+      dateEl.min = TODAY; dateEl.max = dateKeyPlus(7);
+      if (!dateEl.value) dateEl.value = TODAY;
+      $id('wr-assignees').innerHTML = Object.entries(ACCOUNTS).map(([id, a]) =>
+        `<label><input type="checkbox" name="wr-assignee" value="${esc(id)}" />${esc(a.name)} <span class="sub-xs">${esc(id)}</span></label>`).join('');
+      $id('wr-error').classList.add('hidden'); $id('wr-ok').classList.add('hidden');
+      updateWorkRegPreview();
+      $id('wr-code').focus();
+    }
+    function readWorkReg() {
+      const date = $id('wr-date').value;
+      const code = $id('wr-code').value.trim().toUpperCase();
+      const name = $id('wr-name').value.trim();
+      const assignees = [...ROOT.querySelectorAll('input[name="wr-assignee"]:checked')].map(c => c.value);
+      return { date, code, name, assignees, work_id: date && code ? `W-${date.replace(/-/g, '')}-${code}` : '' };
+    }
+    function updateWorkRegPreview() {
+      const f = readWorkReg();
+      $id('wr-preview').textContent = f.work_id ? `작업번호 ${f.work_id}` : '';
+    }
+    let registeringWork = false;
+    async function registerWork() {
+      if (registeringWork) return;
+      const f = readWorkReg();
+      const errEl = $id('wr-error'), okEl = $id('wr-ok');
+      okEl.classList.add('hidden');
+      const errors = [];
+      if (!f.date || f.date < TODAY || f.date > dateKeyPlus(7)) errors.push('작업일은 오늘부터 7일 이내로 고르세요.');
+      if (!WORK_CODE_RE.test(f.code)) errors.push('현장 코드는 영문·숫자 1~10자로 입력하세요 (예: E).');
+      if (!f.name) errors.push('현장명을 입력하세요.');
+      if (!f.assignees.length) errors.push('담당 작업책임자를 1명 이상 고르세요.');
+      if (errors.length) { errEl.textContent = errors.join(' '); errEl.classList.remove('hidden'); return; }
+      errEl.classList.add('hidden');
+      const payload = { date: f.date, site_code: f.code, site_name: f.name, assignees: f.assignees };
+      const btn = $id('wr-submit');
+      registeringWork = true; btn.disabled = true; btn.textContent = '등록 중…';
+      try {
+        if (!API_ON) {   // 목업: 브라우저 안에서만 추가
+          if (works.some(w => w.work_id === f.work_id)) {
+            pushApiLog('CS-003', 'POST', '/works', 409, { error: 'WORK_EXISTS', work_id: f.work_id });
+            errEl.textContent = `이미 등록된 작업입니다 (409): ${f.work_id}`; errEl.classList.remove('hidden'); return;
+          }
+          if (f.date === TODAY) {
+            works.push({ work_id: f.work_id, short_name: f.name.split(' (')[0], site_name: f.name, assignees: f.assignees, pauses: [], recheckApproved: false, measurements: [] });
+            f.assignees.forEach(id => { if (ACCOUNTS[id] && !ACCOUNTS[id].workIds.includes(f.work_id)) ACCOUNTS[id].workIds.push(f.work_id); });
+          }
+          pushApiLog('CS-003', 'POST', '/works', 201, { work_id: f.work_id, assignees: f.assignees, mock: true });
+          return workRegDone(f);
+        }
+        let res;
+        try {
+          res = await fetch(API_BASE + '/works', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+        } catch (err) {
+          pushApiLog('CS-003', 'POST', '/works', 0, { error: 'NETWORK', detail: String(err) });
+          errEl.textContent = '서버에 연결되지 않아 등록하지 못했습니다. 통신을 확인하고 다시 누르세요.'; errEl.classList.remove('hidden'); return;
+        }
+        const body = await res.json().catch(() => ({}));
+        pushApiLog('CS-003', 'POST', '/works', res.status, body);
+        if (res.status === 201) {
+          if (f.date === TODAY) await loadFromApi(true);
+          return workRegDone(f);
+        }
+        errEl.textContent = res.status === 400 ? `입력 오류 (400): ${(body.details || []).join(' / ')}`
+          : res.status === 409 ? `이미 등록된 작업입니다 (409): ${f.work_id} · 담당자를 바꾸려면 기존 항목을 지운 뒤 다시 등록하세요.`
+          : `서버 오류로 등록하지 못했습니다 (${res.status}). 잠시 후 다시 시도하세요.`;
+        errEl.classList.remove('hidden');
+      } finally {
+        registeringWork = false; btn.disabled = false; btn.textContent = '작업 등록';
+      }
+    }
+    function workRegDone(f) {
+      const names = f.assignees.map(id => (ACCOUNTS[id] || {}).name || id).join(', ');
+      const okEl = $id('wr-ok');
+      okEl.textContent = `등록 완료: ${f.work_id} · ${f.name} · 담당 ${names}` + (f.date === TODAY ? '' : ` (작업일 ${f.date}, 그날 현황판에 표시)`);
+      okEl.classList.remove('hidden');
+      $id('wr-code').value = ''; $id('wr-name').value = '';
+      ROOT.querySelectorAll('input[name="wr-assignee"]').forEach(c => { c.checked = false; });
+      updateWorkRegPreview();
+      lastRefreshAt = new Date(); renderDashboard();
+      showToast(`작업 ${f.work_id} 등록 · 담당 ${f.assignees.length}명`);
+    }
+
     function renderDashboard() {
       const evaluated = works.map(w => ({ work: w, eval: evaluateWorkStatus(w) }));
       const counts = { APPROVED: 0, DENIED: 0, NO_RECORD: 0, EXPIRED: 0 };
@@ -2121,7 +2376,7 @@
       setTimeout(checkAlarms, 200);
     }
 
-    function refreshDashboard() { lastRefreshAt = new Date(); renderDashboard(); showToast('현황을 새로고침했습니다.'); }
+    function refreshDashboard() { lastRefreshAt = new Date(); renderDashboard(); if (API_ON) loadFromApi(); else showToast('현황을 새로고침했습니다.'); }
 
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
@@ -2132,6 +2387,14 @@
 
     setWorkAreaVisible(false);
     setMeasuredAtNow();
+    if (API_ON) {
+      const banner = ROOT.querySelector('.mode-banner');
+      banner.textContent = 'API 연결 모드 · 작업 등록·배정·측정 판정(안전 준비 포함)·조회는 실제 서버 · 재개·조치·작업자 확인·구조 경보·로그인은 화면 목업';
+      banner.style.background = '#F6EFD9'; banner.style.color = '#5C4A12'; banner.style.borderColor = '#C9A227';
+      works.splice(0, works.length);   // 목업 현장·측정 기록을 비우고 서버 데이터만 사용
+      loadFromApi(true);
+      setInterval(() => loadFromApi(true), 60000);   // 운영 기준 1분 갱신
+    }
     setInterval(() => { syncSelectedWorkUIIfLogged(); if (currentView() === 'dashboard' && currentSupervisor) renderDashboard(); checkAlarms(); }, 30000);
   
     // ====================================================================
@@ -2289,7 +2552,7 @@
     }, 1000);
 
     // HTML의 onclick 등에서 부르는 함수들을 전역에 연결
-    Object.assign(window, { watchRespond, sosAction, hideWatchModal, startWatch: (id, fast) => startWatch(works.find(x => x.work_id === id), !!fast), retrySubmit, quickAction, setValidMode, openActionModal, closeActionModal, recordAction, addPause, closeAlarm, closeApiLog, closeDetail, closePauseModal, deletePause, focusMeasurementForm, loginSupervisor, loginUser, logoutSupervisor, logoutUser, onSituationChange, openDetail, openPauseModal, refreshDashboard, resumeWork, selectAssignedSite, setMeasuredAtNow, shiftTime, switchTab, syncSelectedWorkUI });
+    Object.assign(window, { registerWork, toggleWorkReg, updateWorkRegPreview, watchRespond, sosAction, hideWatchModal, startWatch: (id, fast) => startWatch(works.find(x => x.work_id === id), !!fast), retrySubmit, quickAction, setValidMode, openActionModal, closeActionModal, recordAction, addPause, closeAlarm, closeApiLog, closeDetail, closePauseModal, deletePause, focusMeasurementForm, loginSupervisor, loginUser, logoutSupervisor, logoutUser, onSituationChange, openDetail, openPauseModal, refreshDashboard, resumeWork, selectAssignedSite, setMeasuredAtNow, shiftTime, switchTab, syncSelectedWorkUI });
   })();
 </script>
 </body>
