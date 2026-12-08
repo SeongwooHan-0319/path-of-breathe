@@ -2123,7 +2123,7 @@
       $id('action-queue').innerHTML = `<div class="queue-title"><span>지금 조치가 필요한 현장</span><span class="sub-xs">버튼을 누르면 조치가 바로 기록됩니다 (3년 보존)</span></div>` +
         (items.length ? items.join('') : '<div class="q-empty">✅ 지금 조치가 필요한 현장이 없습니다.</div>');
     }
-    // ===== CS-003 작업 등록 (감독관) =====
+    // ===== CS-006 작업 등록 (감독관) =====
     const WORK_CODE_RE = /^[A-Z0-9]{1,10}$/;
     function dateKeyPlus(days) {
       const d = new Date(BASE_NOW.getFullYear(), BASE_NOW.getMonth(), BASE_NOW.getDate() + days);
@@ -2175,25 +2175,25 @@
       try {
         if (!API_ON) {   // 목업: 브라우저 안에서만 추가
           if (works.some(w => w.work_id === f.work_id)) {
-            pushApiLog('CS-003', 'POST', '/works', 409, { error: 'WORK_EXISTS', work_id: f.work_id });
+            pushApiLog('CS-006', 'POST', '/works', 409, { error: 'WORK_EXISTS', work_id: f.work_id });
             errEl.textContent = `이미 등록된 작업입니다 (409): ${f.work_id}`; errEl.classList.remove('hidden'); return;
           }
           if (f.date === TODAY) {
             works.push({ work_id: f.work_id, short_name: f.name.split(' (')[0], site_name: f.name, assignees: f.assignees, pauses: [], recheckApproved: false, measurements: [] });
             f.assignees.forEach(id => { if (ACCOUNTS[id] && !ACCOUNTS[id].workIds.includes(f.work_id)) ACCOUNTS[id].workIds.push(f.work_id); });
           }
-          pushApiLog('CS-003', 'POST', '/works', 201, { work_id: f.work_id, assignees: f.assignees, mock: true });
+          pushApiLog('CS-006', 'POST', '/works', 201, { work_id: f.work_id, assignees: f.assignees, mock: true });
           return workRegDone(f);
         }
         let res;
         try {
           res = await fetch(API_BASE + '/works', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
         } catch (err) {
-          pushApiLog('CS-003', 'POST', '/works', 0, { error: 'NETWORK', detail: String(err) });
+          pushApiLog('CS-006', 'POST', '/works', 0, { error: 'NETWORK', detail: String(err) });
           errEl.textContent = '서버에 연결되지 않아 등록하지 못했습니다. 통신을 확인하고 다시 누르세요.'; errEl.classList.remove('hidden'); return;
         }
         const body = await res.json().catch(() => ({}));
-        pushApiLog('CS-003', 'POST', '/works', res.status, body);
+        pushApiLog('CS-006', 'POST', '/works', res.status, body);
         if (res.status === 201) {
           if (f.date === TODAY) await loadFromApi(true);
           return workRegDone(f);
