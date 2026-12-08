@@ -586,7 +586,7 @@
     .mh-root .input-error-list { margin: 6px 0 0 18px; }
     .mh-root .field-bad { border-color: #DC2626 !important; background: #FEF2F2 !important; }
     .mh-root .hidden { display: none !important; }
-    /* ===== [안전 기능 추가] 작업 전 안전 준비 · 다국어 진입 금지 · 감시인 생존 확인 ===== */
+    /* ===== [안전 기능 추가] 작업 전 안전 준비 · 진입 금지 그림 표시 · 작업자 상태 확인 ===== */
     .mh-root .prep-box { border: 1px solid #CBD5E1; border-radius: 12px; padding: 10px 12px; background: #F8FAFC; }
     .mh-root .prep-box.bad { border-color: #DC2626; background: #FEF2F2; }
     .mh-root .prep-item { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #1E293B; padding: 5px 0; cursor: pointer; }
@@ -1950,7 +1950,7 @@
           : '<span class="muted">-</span>';
         return `
           <tr class="${isSos(work) ? 'row-sos' : (hasUnacted ? 'row-alarm' : '')}">
-            <td>${isSos(work) ? '' : statusBadge(ev.status)}${isSos(work) ? `<div><span class="sos-badge" style="margin-top:0;">🚨 구조 경보 · 작업자 응답 없음 ${formatDisplayTime(work.watch.sosAt)}</span></div>` : (work.watch && work.watch.active ? `<div class="sub-xs" style="color:#047857;font-weight:700;margin-top:4px;">👀 감시인 확인 중 · 마지막 ${work.watch.lastOkAt ? formatDisplayTime(work.watch.lastOkAt) : '-'}</div>` : '')}${ev.paused ? (pauseEnded(ev.paused) ? `<div class="sub-xs" style="color:#B91C1C;font-weight:700;margin-top:4px;">재개 예정 ${esc(ev.paused.end)} 지남 · 재측정 승인 없음</div>` : `<div class="sub-xs" style="color:#B45309;font-weight:700;margin-top:4px;">⏸ 중단 중 (${esc(ev.paused.start)}~${esc(ev.paused.end)}) · 이전 승인 정지</div>`) : ''}${badges}</td>
+            <td>${isSos(work) ? '' : statusBadge(ev.status)}${isSos(work) ? `<div><span class="sos-badge" style="margin-top:0;">🚨 구조 경보 · 작업자 응답 없음 ${formatDisplayTime(work.watch.sosAt)}</span></div>` : (work.watch && work.watch.active ? `<div class="sub-xs" style="color:#047857;font-weight:700;margin-top:4px;">👀 작업자 상태 확인 중 · 마지막 ${work.watch.lastOkAt ? formatDisplayTime(work.watch.lastOkAt) : '-'}</div>` : '')}${ev.paused ? (pauseEnded(ev.paused) ? `<div class="sub-xs" style="color:#B91C1C;font-weight:700;margin-top:4px;">재개 예정 ${esc(ev.paused.end)} 지남 · 재측정 승인 없음</div>` : `<div class="sub-xs" style="color:#B45309;font-weight:700;margin-top:4px;">⏸ 중단 중 (${esc(ev.paused.start)}~${esc(ev.paused.end)}) · 이전 승인 정지</div>`) : ''}${badges}</td>
             <td><button type="button" class="btn-link site-name" onclick="openDetail('${work.work_id}')">${esc(work.site_name)}</button><div class="site-id">${work.work_id} · 상세(가스 수치·이력)</div></td>
             <td>${m ? `<strong>${formatDisplayTime(m.measured_at)}</strong> <span class="sub-xs">${esc(m.measurer)}</span>${ev.status === 'APPROVED' ? `<div class="sub-xs" style="color:#047857;font-weight:700;">유효 남음 <span data-until="${validUntilOf(m).getTime()}">${fmtLeft(validUntilOf(m) - getVirtualNow())}</span></div>` : ''}` : '<span class="muted">기록 없음</span>'}</td>
             <td>${fails}</td>
@@ -2086,7 +2086,7 @@
     // [안전 기능 추가 · 목업 전용, API 미연결]
     //  1) 작업 전 안전 준비 4항목을 승인 조건에 추가
     //  2) 진입 금지·진입 가능을 그림 + 여러 언어로 표시 (외국인 작업자)
-    //  3) 감시인 생존 확인 → 무응답 2회 → 감독관 구조 경보 + 구조 절차 (들어가지 않기)
+    //  3) 작업자 상태 확인 → 무응답 2회 → 감독관 구조 경보 + 구조 절차 (들어가지 않기)
     // ====================================================================
     const PREP = { VENT: '환기 실시', WATCH: '감시인 배치', MASK: '송기마스크·구조 장비', COMM: '비상 연락 수단' };
     const PREP_ITEM = '안전 준비';
@@ -2112,7 +2112,7 @@
       <li><b>3</b><span>송풍기로 환기를 계속하고, 신호줄로 작업자를 불러 보세요</span></li>
       <li><b>4</b><span>구조는 송기마스크를 착용한 사람만 합니다</span></li></ol>`;
 
-    // 감시인 생존 확인: 실제 운영 간격(가정) 10분·응답 60초 / 빠른 시연 첫 확인 5초·응답 15초
+    // 작업자 상태 확인: 실제 운영 간격(가정) 10분·응답 60초 / 빠른 시연 첫 확인 5초·응답 15초
     const WATCH_REAL = { first: 600, every: 600, respond: 60 };
     const WATCH_FAST = { first: 5, every: 30, respond: 15 };
     const SOS_LABEL = { CALL119: '📞 119 신고', RESCUE: '🚑 구조대 도착', SAFE: '✅ 작업자 안전 확인·해제' };
@@ -2127,17 +2127,17 @@
       const cfg = fast ? WATCH_FAST : WATCH_REAL;
       const keepLog = w.watch ? w.watch.log : [];
       w.watch = { active: true, cfg, fast, stage: 0, nextAt: getVirtualNow().getTime() + cfg.first * 1000, deadline: null, lastOkAt: null, sosAt: null, sosReason: null, sosActions: [], log: keepLog };
-      watchLog(w, 'watch', '시스템', `작업 시작 · 감시인 생존 확인 켜짐 (${fast ? '빠른 시연: 응답 15초' : '10분마다 · 응답 60초 (가정)'})`);
+      watchLog(w, 'watch', '시스템', `작업 시작 · 작업자 상태 확인 켜짐 (${fast ? '빠른 시연: 응답 15초' : '10분마다 · 응답 60초 (가정)'})`);
       pushApiLog('CS-005', 'POST', `/works/${w.work_id}/watch (확장·목업)`, 201, { work_id: w.work_id, every_sec: cfg.every, respond_sec: cfg.respond });
       syncSelectedWorkUIIfLogged();
       showToast(fast ? `${w.short_name} 작업 시작 · 5초 뒤 감시인 확인 팝업이 뜹니다 (응답하지 않으면 구조 경보)` : `${w.short_name} 작업 시작 · 10분마다 감시인 확인`);
     }
     function watchLineHtml(w) {
       if (!w.watch || !w.watch.active) {
-        return `<button type="button" class="btn-watch" onclick="startWatch('${w.work_id}')">▶ 작업 시작 · 감시인 생존 확인 켜기</button>`;
+        return `<button type="button" class="btn-watch" onclick="startWatch('${w.work_id}')">▶ 작업 시작 · 작업자 상태 확인 켜기</button>`;
       }
       const left = Math.max(0, Math.ceil((w.watch.nextAt - getVirtualNow().getTime()) / 1000));
-      return `<div class="watch-line">👀 감시인 생존 확인 중 · 다음 확인 ${w.watch.stage ? '<strong>지금 (응답 대기)</strong>' : `${fmtLeft(left * 1000)} 후`}${w.watch.lastOkAt ? ` · 마지막 "이상 없음" ${formatDisplayTime(w.watch.lastOkAt)}` : ''}</div>`;
+      return `<div class="watch-line">👀 작업자 상태 확인 중 · 다음 확인 ${w.watch.stage ? '<strong>지금 (응답 대기)</strong>' : `${fmtLeft(left * 1000)} 후`}${w.watch.lastOkAt ? ` · 마지막 "이상 없음" ${formatDisplayTime(w.watch.lastOkAt)}` : ''}</div>`;
     }
     function showWatchModal(w) {
       const st = w.watch.stage;
